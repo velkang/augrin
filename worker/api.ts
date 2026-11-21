@@ -1,7 +1,15 @@
 import { Hono } from 'hono'
 import { readHealth, readLatestSnapshots } from './snapshots/repo'
+import { API_CACHE_SECONDS } from './config/constants'
 
 export const api = new Hono<{ Bindings: Env }>().basePath('/api')
+
+api.use(async (c, next) => {
+  await next()
+  if (c.res.status === 200) {
+    c.header('cache-control', `public, max-age=${API_CACHE_SECONDS}`)
+  }
+})
 
 api.get('/health', async (c) => c.json({ success: true, data: await readHealth(c.env.DB) }))
 

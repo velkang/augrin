@@ -45,9 +45,19 @@ describe('recordSnapshot', () => {
     expect(result.inserted).toBe(TICKERS.length)
   })
 
-  it('throws with context when the RPC fails', async () => {
+  it('retries the RPC once and still records the minute', async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 429 }))
+      .mockResolvedValueOnce(rpcResponse(fullResults()))
+    const result = await recordSnapshot({ db: env.DB, rpcUrl: 'https://rpc.test', scheduledTime: MINUTE_MS + 120_000, fetcher, retryDelayMs: 0 })
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(result.inserted).toBe(TICKERS.length)
+  })
+
+  it('throws with context when the RPC fails twice', async () => {
     const fetcher = vi.fn(async () => new Response('', { status: 429 }))
-    await expect(recordSnapshot({ db: env.DB, rpcUrl: 'https://rpc.test', scheduledTime: MINUTE_MS, fetcher }))
+    await expect(recordSnapshot({ db: env.DB, rpcUrl: 'https://rpc.test', scheduledTime: MINUTE_MS, fetcher, retryDelayMs: 0 }))
       .rejects.toThrow(/snapshot read failed: RPC HTTP 429/)
+    expect(fetcher).toHaveBeenCalledTimes(2)
   })
 })

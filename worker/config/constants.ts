@@ -16,6 +16,9 @@ export const FEED_DECIMALS = 8
 export const MULTIPLIER_DECIMALS = 18
 
 export const RPC_TIMEOUT_MS = 8_000
+/** One retry per minute: wall-clock wait, not CPU time. */
+export const RPC_RETRY_DELAY_MS = 2_000
+export const API_CACHE_SECONDS = 30
 /** The public Base RPC rejects some user agents. */
 export const RPC_USER_AGENT = 'offhours-recorder/0.1'
 

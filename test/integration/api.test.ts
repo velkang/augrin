@@ -15,6 +15,7 @@ describe('GET /api/health', () => {
     await insertSnapshots(env.DB, buildSnapshotRows(TICKERS, decodeSnapshot(TICKERS, fullResults()), 2_000_000_040))
     const res = await SELF.fetch('https://offhours.test/api/health')
     expect(res.status).toBe(200)
+    expect(res.headers.get('cache-control')).toBe('public, max-age=30')
     const body = await res.json<{ success: boolean; data: { latestMinuteTs: number; rowsAtLatest: number; rowsLastHour: number } }>()
     expect(body.success).toBe(true)
     expect(body.data.latestMinuteTs).toBe(2_000_000_040)

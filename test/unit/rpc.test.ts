@@ -27,6 +27,12 @@ describe('ethCall', () => {
       .rejects.toThrow(/RPC error 3: execution reverted/)
   })
 
+  it('labels a non-JSON reply (e.g. an HTML page)', async () => {
+    const fetcher = vi.fn(async () => new Response('<html>captcha</html>', { status: 200 }))
+    await expect(ethCall({ url: 'https://rpc.test', to: '0x0000000000000000000000000000000000000001', data: '0x', fetcher }))
+      .rejects.toThrow(/^RPC returned non-JSON$/)
+  })
+
   it('throws when the result is not hex', async () => {
     const fetcher = vi.fn(async () => rpcResponse(42))
     await expect(ethCall({ url: 'https://rpc.test', to: '0x0000000000000000000000000000000000000001', data: '0x', fetcher }))

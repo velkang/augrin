@@ -17,6 +17,14 @@ interface JsonRpcReply {
 
 const isHex = (v: unknown): v is Hex => typeof v === 'string' && /^0x[0-9a-fA-F]*$/.test(v)
 
+async function parseReply(res: Response): Promise<JsonRpcReply> {
+  try {
+    return (await res.json()) as JsonRpcReply
+  } catch {
+    throw new Error('RPC returned non-JSON')
+  }
+}
+
 /** One eth_call at "latest". Error messages never include the URL (it may hold an API key). */
 export async function ethCall({ url, to, data, fetcher = fetch }: EthCallInput): Promise<Hex> {
   const res = await fetcher(url, {
@@ -28,7 +36,7 @@ export async function ethCall({ url, to, data, fetcher = fetch }: EthCallInput):
   if (!res.ok) {
     throw new Error(`RPC HTTP ${res.status}`)
   }
-  const reply = (await res.json()) as JsonRpcReply
+  const reply = await parseReply(res)
   if (reply.error) {
     throw new Error(`RPC error ${reply.error.code ?? '?'}: ${reply.error.message ?? 'unknown'}`)
   }

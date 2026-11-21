@@ -27,6 +27,17 @@ describe('scheduled handler', () => {
   })
 })
 
+describe('scheduled handler, repeated minute', () => {
+  it('warns when fewer rows than tickers were written', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => rpcResponse(fullResults())))
+    const controller = createScheduledController({ scheduledTime: 1_900_000_140_000, cron: '* * * * *' })
+    await worker.scheduled(controller, env)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await worker.scheduled(controller, env)
+    expect(warn).toHaveBeenCalledWith('snapshot: fewer rows written than tickers', expect.objectContaining({ inserted: 0 }))
+  })
+})
+
 describe('API errors', () => {
   it('returns a generic 500 without leaking details', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined)
