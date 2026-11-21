@@ -35,7 +35,7 @@ const liquidityOf = (l: Liquidity | null): GapResult['liquidity'] =>
 const directionOf = (gap: number): 'up' | 'down' | 'flat' => (Math.abs(gap) < FLAT_THRESHOLD ? 'flat' : gap > 0 ? 'up' : 'down')
 
 function oracleInfo(input: GapInput) {
-  if (input.feedUpdatedAt === null) return { oracleLabel: 'last oracle price · unknown', oracleAgeHours: null, staleBeforeClose: false }
+  if (input.feedUpdatedAt === null || input.feedUpdatedAt <= 0) return { oracleLabel: 'last oracle price · unknown', oracleAgeHours: null, staleBeforeClose: false }
   const updatedMs = input.feedUpdatedAt * 1000
   const lastClose = input.market.open ? null : input.market.lastCloseMs
   return {

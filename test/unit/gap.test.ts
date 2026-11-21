@@ -60,6 +60,7 @@ describe('computeGap', () => {
     expect(computeGap({ ...base, poolPrice: null })).toMatchObject({ status: 'no-data', gap: null, headline: false })
     expect(computeGap({ ...base, feedPrice: 0 })).toMatchObject({ status: 'no-data', gap: null })
     expect(computeGap({ ...base, feedUpdatedAt: null }).oracleLabel).toBe('last oracle price · unknown')
+    expect(computeGap({ ...base, feedUpdatedAt: 0 })).toMatchObject({ oracleLabel: 'last oracle price · unknown', staleBeforeClose: false })
   })
 
   it('treats an unknown pause flag as not paused but says so', () => {

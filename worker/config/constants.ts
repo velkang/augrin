@@ -69,15 +69,23 @@ export const TICKERS: readonly TickerConfig[] = Object.freeze([
   usdcPool('TSLA', '0xb2000000000000000000001e800a7f5189430cd0', '0x7a33000372f3f028f074182ccb9d16cbeefbf920', '0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4'),
 ])
 
-/** NYSE calendar (nyse.com, checked 2026-11-21). Dates are ET calendar days. Extend before Feb 2027. */
+/**
+ * NYSE calendar. Dates are ET calendar days. 2026 and Jan–Feb 2027 checked on nyse.com (2026-11-21); the rest of
+ * 2027 follows NYSE's observance rules (re-check against nyse.com). marketStatus throws after CALENDAR_LAST_DAY.
+ */
 export const MARKET_TIME_ZONE = 'America/New_York'
 export const MARKET_OPEN_MINUTE = 9 * 60 + 30
 export const MARKET_CLOSE_MINUTE = 16 * 60
 export const EARLY_CLOSE_MINUTE = 13 * 60
 export const NYSE_HOLIDAYS: ReadonlySet<string> = new Set([
-  '2026-11-26', '2026-12-25', '2027-01-01', '2027-01-18', '2027-02-15',
+  '2026-11-26', '2026-12-25',
+  '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18',
+  '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
 ])
-export const NYSE_EARLY_CLOSES: ReadonlySet<string> = new Set(['2026-11-27', '2026-12-24'])
+export const NYSE_EARLY_CLOSES: ReadonlySet<string> = new Set(['2026-11-27', '2026-12-24', '2027-11-26'])
+export const CALENDAR_LAST_DAY = '2027-12-31'
+/** Gaps from a snapshot older than this are not shown (recorder stopped). */
+export const MAX_SNAPSHOT_AGE_MINUTES = 5
 /** A closure longer than this (a normal weekend is 65.5 h) is a long weekend: calls are "low confidence". */
 export const LONG_WEEKEND_HOURS = 72
 

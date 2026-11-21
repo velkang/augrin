@@ -17,6 +17,8 @@ def num(v):
 
 
 def row(dataset, t, w, gap, pre, actual, vol, stale, long_, idx):
+    if gap is None or actual is None:
+        raise ValueError(f"{dataset} {t} {w}: gap and actual are required")
     vals = [f"'{dataset}'", f"'{t}'", f"'{w}'", num(gap), num(pre), num(actual), num(vol), num(stale), str(int(long_)), str(int(idx))]
     return f"INSERT OR IGNORE INTO backtest_rows VALUES ({', '.join(vals)});"
 

@@ -1,5 +1,5 @@
 import {
-  EARLY_CLOSE_MINUTE, LONG_WEEKEND_HOURS, MARKET_CLOSE_MINUTE, MARKET_OPEN_MINUTE, MARKET_TIME_ZONE,
+  CALENDAR_LAST_DAY, EARLY_CLOSE_MINUTE, LONG_WEEKEND_HOURS, MARKET_CLOSE_MINUTE, MARKET_OPEN_MINUTE, MARKET_TIME_ZONE,
   NYSE_EARLY_CLOSES, NYSE_HOLIDAYS,
 } from '../config/constants'
 
@@ -65,6 +65,9 @@ function closedPhase(nowMs: number, today: Session | null, p: EtParts): 'pre-ope
 }
 
 export function marketStatus(nowMs: number): MarketStatus {
+  if (dateKey(etParts(nowMs)) > CALENDAR_LAST_DAY) {
+    throw new Error(`market calendar only covers dates up to ${CALENDAR_LAST_DAY}; add the next year's holidays`)
+  }
   const today = sessionOn(nowMs)
   if (today && nowMs >= today.openMs && nowMs < today.closeMs) {
     return { open: true, phase: 'open', closesAtMs: today.closeMs }

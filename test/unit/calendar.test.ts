@@ -51,6 +51,18 @@ describe('marketStatus', () => {
   })
 })
 
+describe('2027 calendar and its end', () => {
+  it('knows the 2027 NYSE holidays (Good Friday, Memorial Day, Juneteenth observed, July 4 observed)', () => {
+    for (const [m, d] of [[3, 26], [5, 31], [6, 18], [7, 5], [9, 6], [11, 25], [12, 24]]) {
+      expect(marketStatus(utc(2027, m, d, 15)).phase).toBe('holiday')
+    }
+  })
+
+  it('throws past the last date the calendar covers instead of guessing', () => {
+    expect(() => marketStatus(utc(2028, 1, 3, 15))).toThrow(/calendar only covers/)
+  })
+})
+
 describe('formatEt', () => {
   it('formats a time as weekday + 12-hour clock in ET', () => {
     expect(formatEt(utc(2026, 11, 20, 20, 59))).toBe('Fri 3:59 PM ET')
