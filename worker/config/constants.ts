@@ -28,7 +28,7 @@ export const PUBLIC_RPC_FALLBACKS: readonly string[] = Object.freeze([
 ])
 export const API_CACHE_SECONDS = 30
 /** The public Base RPC rejects some user agents. */
-export const RPC_USER_AGENT = 'offhours-recorder/0.1'
+export const RPC_USER_AGENT = 'augrin-recorder/0.1'
 
 export interface TickerConfig {
   readonly ticker: string
