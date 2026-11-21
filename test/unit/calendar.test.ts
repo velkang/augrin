@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { marketStatus, formatEt } from '../../worker/market/calendar'
+
+const utc = (y: number, mo: number, d: number, h: number, mi = 0) => Date.UTC(y, mo - 1, d, h, mi)
+
+describe('marketStatus', () => {
+  it('a normal weekend: closed since Friday 16:00 ET, opens Monday 9:30 ET (EST)', () => {
+    const s = marketStatus(utc(2026, 11, 21, 12))
+    expect(s).toEqual({
+      open: false,
+      phase: 'weekend',
+      lastCloseMs: utc(2026, 11, 20, 21),
+      nextOpenMs: utc(2026, 11, 23, 14, 30),
+      closedHours: 65.5,
+      longWeekend: false,
+    })
+  })
+
+  it('Monday before the open is pre-open', () => {
+    const s = marketStatus(utc(2026, 11, 23, 13))
+    expect(s).toMatchObject({ open: false, phase: 'pre-open', lastCloseMs: utc(2026, 11, 20, 21), nextOpenMs: utc(2026, 11, 23, 14, 30) })
+  })
+
+  it('during the session it is open, with the close time', () => {
+    expect(marketStatus(utc(2026, 11, 23, 15))).toEqual({ open: true, phase: 'open', closesAtMs: utc(2026, 11, 23, 21) })
+  })
+
+  it('after the close on a weekday is after-close', () => {
+    expect(marketStatus(utc(2026, 11, 24, 22))).toMatchObject({ open: false, phase: 'after-close', lastCloseMs: utc(2026, 11, 24, 21), nextOpenMs: utc(2026, 11, 25, 14, 30), closedHours: 17.5 })
+  })
+
+  it('Thanksgiving is a holiday; Friday opens normally', () => {
+    expect(marketStatus(utc(2026, 11, 26, 15))).toMatchObject({ phase: 'holiday', lastCloseMs: utc(2026, 11, 25, 21), nextOpenMs: utc(2026, 11, 27, 14, 30), longWeekend: false })
+  })
+
+  it('the Friday after Thanksgiving closes early at 13:00 ET', () => {
+    expect(marketStatus(utc(2026, 11, 27, 17))).toEqual({ open: true, phase: 'open', closesAtMs: utc(2026, 11, 27, 18) })
+    expect(marketStatus(utc(2026, 11, 27, 18, 30))).toMatchObject({ open: false, phase: 'after-close', lastCloseMs: utc(2026, 11, 27, 18), nextOpenMs: utc(2026, 11, 30, 14, 30) })
+  })
+
+  it('handles the DST change (EDT close on Oct 30, EST open on Nov 2)', () => {
+    expect(marketStatus(utc(2026, 10, 31, 12))).toMatchObject({ lastCloseMs: utc(2026, 10, 30, 20), nextOpenMs: utc(2026, 11, 2, 14, 30), closedHours: 66.5 })
+  })
+
+  it('flags three-day weekends as long (MLK Day)', () => {
+    expect(marketStatus(utc(2027, 1, 16, 12))).toMatchObject({ phase: 'weekend', lastCloseMs: utc(2027, 1, 15, 21), nextOpenMs: utc(2027, 1, 19, 14, 30), longWeekend: true })
+  })
+
+  it('Christmas: early close on Dec 24, closed Dec 25, long weekend', () => {
+    expect(marketStatus(utc(2026, 12, 26, 12))).toMatchObject({ lastCloseMs: utc(2026, 12, 24, 18), nextOpenMs: utc(2026, 12, 28, 14, 30), longWeekend: true })
+  })
+})
+
+describe('formatEt', () => {
+  it('formats a time as weekday + 12-hour clock in ET', () => {
+    expect(formatEt(utc(2026, 11, 20, 20, 59))).toBe('Fri 3:59 PM ET')
+    expect(formatEt(utc(2026, 10, 30, 19, 5))).toBe('Fri 3:05 PM ET')
+  })
+})

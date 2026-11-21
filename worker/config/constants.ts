@@ -68,3 +68,23 @@ export const TICKERS: readonly TickerConfig[] = Object.freeze([
   usdcPool('SPCX', '0xb2000000000000000000007b9fcbd005511acbd5', '0x880db7dda4407d99508574e680d067d1164b3cfe', '0x6A634B235903C4ad6376892180d6fF8612e3Fa68'),
   usdcPool('TSLA', '0xb2000000000000000000001e800a7f5189430cd0', '0x7a33000372f3f028f074182ccb9d16cbeefbf920', '0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4'),
 ])
+
+/** NYSE calendar (nyse.com, checked 2026-11-21). Dates are ET calendar days. Extend before Feb 2027. */
+export const MARKET_TIME_ZONE = 'America/New_York'
+export const MARKET_OPEN_MINUTE = 9 * 60 + 30
+export const MARKET_CLOSE_MINUTE = 16 * 60
+export const EARLY_CLOSE_MINUTE = 13 * 60
+export const NYSE_HOLIDAYS: ReadonlySet<string> = new Set([
+  '2026-11-26', '2026-12-25', '2027-01-01', '2027-01-18', '2027-02-15',
+])
+export const NYSE_EARLY_CLOSES: ReadonlySet<string> = new Set(['2026-11-27', '2026-12-24'])
+/** A closure longer than this (a normal weekend is 65.5 h) is a long weekend: calls are "low confidence". */
+export const LONG_WEEKEND_HOURS = 72
+
+/** Gap rules (spec §4, §6). */
+export const CALL_THRESHOLD = 0.01
+export const FLAT_THRESHOLD = 0.0005
+export const MIN_VOLUME_24H_USD = 500_000
+export const MIN_DEPTH_USD = 200_000
+/** An oracle update more than this long before the last close is labelled stale. */
+export const STALE_BEFORE_CLOSE_HOURS = 1
