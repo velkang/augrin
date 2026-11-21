@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { readHealth, readLatestSnapshots } from './snapshots/repo'
 import { API_CACHE_SECONDS } from './config/constants'
+import { readRecentRuns } from './jobs/runLog'
 
 export const api = new Hono<{ Bindings: Env }>().basePath('/api')
 
@@ -14,6 +15,8 @@ api.use(async (c, next) => {
 api.get('/health', async (c) => c.json({ success: true, data: await readHealth(c.env.DB) }))
 
 api.get('/snapshots/latest', async (c) => c.json({ success: true, data: await readLatestSnapshots(c.env.DB) }))
+
+api.get('/runs', async (c) => c.json({ success: true, data: await readRecentRuns(c.env.DB) }))
 
 api.notFound((c) => c.json({ success: false, error: 'Not found' }, 404))
 
