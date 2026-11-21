@@ -70,3 +70,27 @@ describe('decodeSnapshot', () => {
     expect(snap.reads.every((r) => r.slot0 === null && r.round === null && r.oracle === null)).toBe(true)
   })
 })
+
+describe('selectors', () => {
+  it('match the full signatures in abis.ts', async () => {
+    const { toFunctionSelector } = await import('viem')
+    const { slipstreamPoolAbi, aggregatorV3Abi, onchainRegistryAbi } = await import('../../worker/onchain/abis')
+    const calls = buildSnapshotCalls(TICKERS)
+    expect(calls[0].callData).toBe(toFunctionSelector(multicall3Abi.find((f) => f.type === 'function' && f.name === 'getBlockNumber')!))
+    expect(calls[1].callData).toBe(toFunctionSelector(multicall3Abi.find((f) => f.type === 'function' && f.name === 'getCurrentBlockTimestamp')!))
+    expect(calls[2].callData).toBe(toFunctionSelector(slipstreamPoolAbi[0]))
+    expect(calls[3].callData).toBe(toFunctionSelector(aggregatorV3Abi[0]))
+    expect(calls[4].callData.slice(0, 10)).toBe(toFunctionSelector(onchainRegistryAbi[0]))
+  })
+
+  it('decodes a paused flag that is not 0/1 as a failed read', () => {
+    const bad = encodeAggregateResult([
+      ...blockResults(),
+      ...TICKERS.flatMap(() => [
+        { success: false, returnData: '0x' as Hex }, { success: false, returnData: '0x' as Hex },
+        { success: true, returnData: `0x${'0'.repeat(63)}1${'0'.repeat(63)}2` as Hex },
+      ]),
+    ])
+    expect(decodeSnapshot(TICKERS, bad).reads[0].oracle).toBeNull()
+  })
+})

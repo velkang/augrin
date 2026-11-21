@@ -1,12 +1,8 @@
-import { decodeFunctionResult, encodeFunctionData, type Address, type Hex } from 'viem'
-import { aggregatorV3Abi, multicall3Abi, onchainRegistryAbi, slipstreamPoolAbi } from './abis'
+import type { Hex } from 'viem'
 import { MULTICALL3, ONCHAIN_REGISTRY, type TickerConfig } from '../config/constants'
+import { decodeAggregate3, encodeAggregate3, readBool, readInt, readUint, wordCount, type Aggregate3Call, type Aggregate3Result } from './abiWords'
 
-export interface Call3 {
-  readonly target: Address
-  readonly allowFailure: boolean
-  readonly callData: Hex
-}
+export type Call3 = Aggregate3Call
 
 export interface Slot0Read { readonly sqrtPriceX96: bigint; readonly tick: number }
 export interface RoundRead { readonly roundId: bigint; readonly answer: bigint; readonly updatedAt: bigint }
@@ -25,39 +21,44 @@ export interface Snapshot {
   readonly reads: readonly TickerRead[]
 }
 
+/** Function selectors (see abis.ts for the full signatures; tests check these against viem). */
+const SEL = Object.freeze({
+  getBlockNumber: '0x42cbb15c',
+  getCurrentBlockTimestamp: '0x0f28c97d',
+  slot0: '0x3850c7bd',
+  latestRoundData: '0xfeaf968c',
+  getOracleParams: '0xd4197e82',
+} as const)
+
+/** Minimum return words: Slipstream slot0 = 6, latestRoundData = 5, getOracleParams = 2. */
+const WORDS = Object.freeze({ slot0: 6, round: 5, oracle: 2 })
+
 const BLOCK_CALLS = 2
 const CALLS_PER_TICKER = 3
 
-const SLOT0 = encodeFunctionData({ abi: slipstreamPoolAbi, functionName: 'slot0' })
-const LATEST_ROUND = encodeFunctionData({ abi: aggregatorV3Abi, functionName: 'latestRoundData' })
+const oracleParamsCall = (token: string): Hex => `${SEL.getOracleParams}${token.slice(2).toLowerCase().padStart(64, '0')}`
 
 /** Call order: [blockNumber, blockTimestamp, then per ticker: slot0, latestRoundData, getOracleParams]. */
 export function buildSnapshotCalls(tickers: readonly TickerConfig[]): readonly Call3[] {
   const blockCalls: Call3[] = [
-    { target: MULTICALL3, allowFailure: false, callData: encodeFunctionData({ abi: multicall3Abi, functionName: 'getBlockNumber' }) },
-    { target: MULTICALL3, allowFailure: false, callData: encodeFunctionData({ abi: multicall3Abi, functionName: 'getCurrentBlockTimestamp' }) },
+    { target: MULTICALL3, allowFailure: false, callData: SEL.getBlockNumber },
+    { target: MULTICALL3, allowFailure: false, callData: SEL.getCurrentBlockTimestamp },
   ]
   const tickerCalls = tickers.flatMap((t): Call3[] => [
-    { target: t.pool, allowFailure: true, callData: SLOT0 },
-    { target: t.feed, allowFailure: true, callData: LATEST_ROUND },
-    {
-      target: ONCHAIN_REGISTRY,
-      allowFailure: true,
-      callData: encodeFunctionData({ abi: onchainRegistryAbi, functionName: 'getOracleParams', args: [t.token] }),
-    },
+    { target: t.pool, allowFailure: true, callData: SEL.slot0 },
+    { target: t.feed, allowFailure: true, callData: SEL.latestRoundData },
+    { target: ONCHAIN_REGISTRY, allowFailure: true, callData: oracleParamsCall(t.token) },
   ])
   return [...blockCalls, ...tickerCalls]
 }
 
 export function encodeSnapshotCall(tickers: readonly TickerConfig[]): Hex {
-  return encodeFunctionData({ abi: multicall3Abi, functionName: 'aggregate3', args: [buildSnapshotCalls(tickers)] })
+  return encodeAggregate3(buildSnapshotCalls(tickers))
 }
 
-type RawResult = { readonly success: boolean; readonly returnData: Hex }
-
-/** Decode one sub-call; a failed or undecodable read becomes null so one bad ticker never drops the batch. */
-function safeDecode<T>(result: RawResult, decode: (data: Hex) => T): T | null {
-  if (!result.success || result.returnData === '0x') return null
+/** Decode one sub-call; a failed, short or invalid read becomes null so one bad ticker never drops the batch. */
+function safeDecode<T>(result: Aggregate3Result, minWords: number, decode: (data: Hex) => T): T | null {
+  if (!result.success || wordCount(result.returnData) < minWords) return null
   try {
     return decode(result.returnData)
   } catch {
@@ -65,26 +66,14 @@ function safeDecode<T>(result: RawResult, decode: (data: Hex) => T): T | null {
   }
 }
 
-const decodeSlot0 = (data: Hex): Slot0Read => {
-  const [sqrtPriceX96, tick] = decodeFunctionResult({ abi: slipstreamPoolAbi, functionName: 'slot0', data })
-  return { sqrtPriceX96, tick }
-}
+const decodeSlot0 = (d: Hex): Slot0Read => ({ sqrtPriceX96: readUint(d, 0), tick: Number(readInt(d, 1)) })
 
-const decodeRound = (data: Hex): RoundRead => {
-  const [roundId, answer, , updatedAt] = decodeFunctionResult({ abi: aggregatorV3Abi, functionName: 'latestRoundData', data })
-  return { roundId, answer, updatedAt }
-}
+const decodeRound = (d: Hex): RoundRead => ({ roundId: readUint(d, 0), answer: readInt(d, 1), updatedAt: readUint(d, 3) })
 
-const decodeOracle = (data: Hex): OracleParamsRead => {
-  const [multiplier, paused] = decodeFunctionResult({ abi: onchainRegistryAbi, functionName: 'getOracleParams', data })
-  return { multiplier, paused }
-}
-
-const decodeUint = (functionName: 'getBlockNumber' | 'getCurrentBlockTimestamp', result: RawResult): bigint =>
-  decodeFunctionResult({ abi: multicall3Abi, functionName, data: result.returnData })
+const decodeOracle = (d: Hex): OracleParamsRead => ({ multiplier: readUint(d, 0), paused: readBool(d, 1) })
 
 export function decodeSnapshot(tickers: readonly TickerConfig[], data: Hex): Snapshot {
-  const results = decodeFunctionResult({ abi: multicall3Abi, functionName: 'aggregate3', data })
+  const results = decodeAggregate3(data)
   const expected = BLOCK_CALLS + CALLS_PER_TICKER * tickers.length
   if (results.length !== expected) {
     throw new Error(`multicall: expected ${expected} results, got ${results.length}`)
@@ -93,14 +82,10 @@ export function decodeSnapshot(tickers: readonly TickerConfig[], data: Hex): Sna
     const at = BLOCK_CALLS + i * CALLS_PER_TICKER
     return {
       ticker: t.ticker,
-      slot0: safeDecode(results[at], decodeSlot0),
-      round: safeDecode(results[at + 1], decodeRound),
-      oracle: safeDecode(results[at + 2], decodeOracle),
+      slot0: safeDecode(results[at], WORDS.slot0, decodeSlot0),
+      round: safeDecode(results[at + 1], WORDS.round, decodeRound),
+      oracle: safeDecode(results[at + 2], WORDS.oracle, decodeOracle),
     }
   })
-  return {
-    blockNumber: decodeUint('getBlockNumber', results[0]),
-    blockTimestamp: decodeUint('getCurrentBlockTimestamp', results[1]),
-    reads,
-  }
+  return { blockNumber: readUint(results[0].returnData, 0), blockTimestamp: readUint(results[1].returnData, 0), reads }
 }
