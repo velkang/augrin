@@ -96,3 +96,12 @@ export const MIN_VOLUME_24H_USD = 500_000
 export const MIN_DEPTH_USD = 200_000
 /** An oracle update more than this long before the last close is labelled stale. */
 export const STALE_BEFORE_CLOSE_HOURS = 1
+
+/** Base Builder Code (ERC-8021), public: appended to swap calldata as a data suffix. Registered 2026-11-21. */
+export const BUILDER_CODE = 'bc_8dea9cyv'
+/** Attribution.toDataSuffix({ codes: [BUILDER_CODE] }) from ox/erc8021, checked 2026-11-21. */
+export const BUILDER_CODE_SUFFIX = '0x62635f38646561396379760b0080218021802180218021802180218021'
+/** Our 0x integrator fee: 0.25%. 0x adds its own 0.15% on top (seen in a live quote, 2026-11-21). */
+export const SWAP_FEE_BPS = 25
+export const ZEROX_FEE_BPS_SEEN = 15
+export const SWAP_SLIPPAGE_BPS = 300
