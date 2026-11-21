@@ -14,7 +14,7 @@ export default defineConfig(async () => {
       include: ['test/**/*.test.ts'],
       setupFiles: ['./test/apply-migrations.ts'],
       coverage: {
-        provider: 'istanbul',
+        provider: 'istanbul' as const,
         include: ['worker/**/*.ts'],
         exclude: ['worker/worker-configuration.d.ts'],
         thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },

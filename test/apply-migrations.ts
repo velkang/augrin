@@ -1,4 +1,5 @@
 import { applyD1Migrations, env } from 'cloudflare:test'
+import type { D1Migration } from '@cloudflare/vitest-plugin'
 
 declare global {
   namespace Cloudflare {

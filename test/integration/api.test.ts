@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { env, SELF } from 'cloudflare:test'
 import { insertSnapshots } from '../../worker/snapshots/repo'
 import { buildSnapshotRows } from '../../worker/snapshots/rows'
 import { decodeSnapshot } from '../../worker/onchain/multicall'
 import { TICKERS } from '../../worker/config/constants'
 import { fullResults } from '../fixtures'
+
+beforeEach(async () => {
+  await env.DB.exec('DELETE FROM snapshots')
+})
 
 describe('GET /api/health', () => {
   it('reports the latest recorded minute and its row count', async () => {
