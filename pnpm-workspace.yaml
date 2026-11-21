@@ -1,0 +1,9 @@
+packages:
+  - api
+  - chain
+  - web
+
+allowBuilds:
+  esbuild: true
+  workerd: true
+confirmModulesPurge: false

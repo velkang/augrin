@@ -1,0 +1,25 @@
+{
+  "name": "@augrin/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:cov": "vitest run --coverage",
+    "types": "wrangler types worker-configuration.d.ts"
+  },
+  "dependencies": {
+    "@augrin/chain": "workspace:*",
+    "hono": "^4.13.19",
+    "viem": "^2.58.4"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.9.0",
+    "@vitest/coverage-istanbul": "4.1.12",
+    "@vitest/runner": "4.1.12",
+    "@vitest/snapshot": "4.1.12",
+    "vitest": "4.1.12",
+    "wrangler": "^4.166.0"
+  }
+}

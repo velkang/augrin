@@ -6,3 +6,23 @@ dist/
 coverage/
 .DS_Store
 *.log
+.pnpm-store/
+*.tsbuildinfo
+.dev.vars.*
+!.dev.vars.example
+package-lock.json
+
+# notes kept local
+/docs/
+CONTEXT.md
+PRODUCT.md
+DESIGN.md
+AGENTS.md
+idea-1-themes-base.md
+v1-themes-app.md
+research-base-stocks-ideas.md
+.claude
+.agents
+.impeccable
+api/scripts
+api/worker-configuration.d.ts

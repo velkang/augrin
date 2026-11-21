@@ -1,0 +1,17 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "augrin-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "offhours",
+      "database_id": "07393a28-89c0-4492-8e38-60d19b0823d3",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": { "BASE_RPC_URL": "https://base-rpc.publicnode.com" }
+}
