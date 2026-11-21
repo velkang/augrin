@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "offhours",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "07393a28-89c0-4492-8e38-60d19b0823d3",
       "migrations_dir": "migrations"
     }
   ],
