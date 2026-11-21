@@ -24,8 +24,8 @@ describe('cron run log', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const controller = createScheduledController({ scheduledTime: 1_910_000_100_000, cron: '* * * * *' })
     await expect(worker.scheduled(controller, env)).rejects.toThrow(/RPC HTTP 403/)
-    expect(await lastRun()).toMatchObject({ minute_ts: 1_910_000_100, ok: 0, inserted: 0, error: 'snapshot read failed: RPC HTTP 403' })
-  }, 10_000)
+    expect(await lastRun()).toMatchObject({ minute_ts: 1_910_000_100, ok: 0, inserted: 0, error: expect.stringMatching(/^snapshot read failed: rpc1 RPC HTTP 403; rpc2 RPC HTTP 403/) })
+  })
 })
 
 describe('GET /api/runs', () => {

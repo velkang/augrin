@@ -17,5 +17,5 @@
       "migrations_dir": "migrations"
     }
   ],
-  "vars": { "BASE_RPC_URL": "https://mainnet.base.org" }
+  "vars": { "BASE_RPC_URL": "https://base-rpc.publicnode.com" }
 }

@@ -1,15 +1,16 @@
-import { MULTICALL3, RPC_RETRY_DELAY_MS, TICKERS } from '../config/constants'
+import { MULTICALL3, TICKERS } from '../config/constants'
 import { decodeSnapshot, encodeSnapshotCall } from '../onchain/multicall'
 import { ethCall, type Fetcher } from '../onchain/rpc'
 import { buildSnapshotRows, minuteOf } from '../snapshots/rows'
 import { insertSnapshots } from '../snapshots/repo'
+import type { Hex } from 'viem'
 
 export interface RecordInput {
   readonly db: D1Database
-  readonly rpcUrl: string
+  /** Tried in order; the first that answers wins. */
+  readonly rpcUrls: readonly string[]
   readonly scheduledTime: number
   readonly fetcher?: Fetcher
-  readonly retryDelayMs?: number
 }
 
 export interface RecordResult {
@@ -20,28 +21,27 @@ export interface RecordResult {
 
 const CALL_DATA = encodeSnapshotCall(TICKERS)
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-async function readOnce(rpcUrl: string, fetcher: Fetcher | undefined) {
-  return ethCall({ url: rpcUrl, to: MULTICALL3, data: CALL_DATA, fetcher })
-}
-
-/** Read with one retry, so a single 429 or timeout doesn't lose the minute. */
-async function readWithRetry(rpcUrl: string, fetcher: Fetcher | undefined, retryDelayMs: number) {
-  try {
-    return await readOnce(rpcUrl, fetcher)
-  } catch {
-    await wait(retryDelayMs)
-    return readOnce(rpcUrl, fetcher)
+/** Errors are labelled rpc1, rpc2… so a keyed URL never reaches logs. */
+async function readFirstAvailable(rpcUrls: readonly string[], fetcher: Fetcher | undefined): Promise<Hex> {
+  if (rpcUrls.length === 0) throw new Error('no RPC URL configured')
+  const errors: string[] = []
+  for (const [i, url] of rpcUrls.entries()) {
+    try {
+      return await ethCall({ url, to: MULTICALL3, data: CALL_DATA, fetcher })
+    } catch (error) {
+      errors.push(`rpc${i + 1} ${message(error)}`)
+    }
   }
+  throw new Error(errors.join('; '))
 }
 
 /** The every-minute job: one multicall (10 pools, 10 feeds, the registry) → one D1 batch. */
-export async function recordSnapshot(input: RecordInput): Promise<RecordResult> {
-  const { db, rpcUrl, scheduledTime, fetcher, retryDelayMs = RPC_RETRY_DELAY_MS } = input
+export async function recordSnapshot({ db, rpcUrls, scheduledTime, fetcher }: RecordInput): Promise<RecordResult> {
   const minuteTs = minuteOf(scheduledTime)
-  const raw = await readWithRetry(rpcUrl, fetcher, retryDelayMs).catch((error: unknown) => {
-    throw new Error(`snapshot read failed: ${error instanceof Error ? error.message : String(error)}`)
+  const raw = await readFirstAvailable(rpcUrls, fetcher).catch((error: unknown) => {
+    throw new Error(`snapshot read failed: ${message(error)}`)
   })
   const snapshot = decodeSnapshot(TICKERS, raw)
   const rows = buildSnapshotRows(TICKERS, snapshot, minuteTs)

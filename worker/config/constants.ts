@@ -16,8 +16,16 @@ export const FEED_DECIMALS = 8
 export const MULTIPLIER_DECIMALS = 18
 
 export const RPC_TIMEOUT_MS = 8_000
-/** One retry per minute: wall-clock wait, not CPU time. */
-export const RPC_RETRY_DELAY_MS = 2_000
+/**
+ * Keyless Base RPCs tried in order after the keyed secret and BASE_RPC_URL. mainnet.base.org is last:
+ * it answers 429 to Cloudflare egress most minutes (seen 2026-11-21).
+ */
+export const PUBLIC_RPC_FALLBACKS: readonly string[] = Object.freeze([
+  'https://base-rpc.publicnode.com',
+  'https://base.drpc.org',
+  'https://base-mainnet.public.blastapi.io',
+  'https://mainnet.base.org',
+])
 export const API_CACHE_SECONDS = 30
 /** The public Base RPC rejects some user agents. */
 export const RPC_USER_AGENT = 'offhours-recorder/0.1'

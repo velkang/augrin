@@ -2,6 +2,7 @@ import { TICKERS } from '../config/constants'
 import { minuteOf } from '../snapshots/rows'
 import { recordSnapshot } from './record'
 import { insertRun } from './runLog'
+import { rpcUrlsOf, type RpcEnv } from '../onchain/rpcUrls'
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -10,7 +11,7 @@ export async function runScheduled(env: Env, scheduledTime: number): Promise<voi
   const startedAt = Date.now()
   const minuteTs = minuteOf(scheduledTime)
   try {
-    const result = await recordSnapshot({ db: env.DB, rpcUrl: env.BASE_RPC_URL, scheduledTime })
+    const result = await recordSnapshot({ db: env.DB, rpcUrls: rpcUrlsOf(env as Env & RpcEnv), scheduledTime })
     await insertRun(env.DB, { minuteTs, startedAt, durationMs: Date.now() - startedAt, ok: true, inserted: result.inserted, failedTickers: result.failedTickers, error: null })
     if (result.inserted !== TICKERS.length) console.warn('snapshot: fewer rows written than tickers', result)
     if (result.failedTickers.length > 0) console.warn('snapshot: some reads failed', result)
