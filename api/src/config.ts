@@ -31,14 +31,6 @@ export const MIN_DEPTH_USD = 200_000
 export const STALE_BEFORE_CLOSE_HOURS = 1
 
 /** Board and ticker page (Day 3). */
-/** 24 h volume per pool: DexScreener first, GeckoTerminal as fallback (it answers 429 to Cloudflare's shared egress). */
-export const DEXSCREENER_PAIRS_URL = 'https://api.dexscreener.com/latest/dex/pairs/base/'
-export const GECKO_POOLS_URL = 'https://api.geckoterminal.com/api/v2/networks/base/pools/multi/'
-export const VOLUME_TIMEOUT_MS = 5_000
-/** Some public APIs refuse requests without a user agent (Workers send none by default). */
-export const HTTP_USER_AGENT = 'augrin/0.1 (+https://augrin-web.velikanghost.workers.dev)'
-/** 24 h volume barely moves minute to minute: one upstream call per 5 minutes. */
-export const VOLUME_CACHE_SECONDS = 300
 export const BOARD_CACHE_SECONDS = 30
 export const ONCHAIN_GAP_CACHE_SECONDS = 60
 export const SPARK_HOURS = 48
@@ -47,3 +39,14 @@ export const HISTORY_BUCKET_SECONDS = 5 * 60
 export const HISTORY_MAX_HOURS = 168
 /** Edge cache keys live under this made-up origin; it is never fetched. */
 export const CACHE_ORIGIN = 'https://cache.augrin.internal'
+
+/**
+ * Swap logs (24 h volume). Base makes 5 blocks a second (measured 2026-11-23: 100,000 blocks in 20,000 s).
+ * GeckoTerminal and DexScreener both answer 429 to Cloudflare's shared egress, so volume is read onchain.
+ */
+export const BLOCKS_PER_SECOND = 5
+export const BLOCKS_PER_MINUTE = BLOCKS_PER_SECOND * 60
+/** The most blocks one eth_getLogs covers (10 minutes; publicnode accepts it). Longer gaps lose the oldest blocks. */
+export const MAX_LOG_BLOCKS = 3_000
+/** 24 h volume is shown only if the recorded logs cover at least this share of the day's blocks. */
+export const MIN_VOLUME_COVERAGE = 0.9

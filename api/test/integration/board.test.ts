@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SwapVolume } from '@augrin/chain'
 import { env } from 'cloudflare:test'
 import worker from '../../src/index'
 import { insertSnapshots } from '../../src/snapshots'
-import { buildSnapshotRows } from '../../src/snapshot-rows'
+import { buildSnapshotRows, type SwapReading } from '../../src/snapshot-rows'
 import { decodeSnapshot, TICKERS } from '@augrin/chain'
 import { fullResults } from '@augrin/chain/testing'
 
@@ -24,16 +25,18 @@ interface BoardRow {
 interface Board {
   market: { phase: string; nextOpenMs: number }
   minuteTs: number
-  volumeSource: string
-  volumeError: string | null
+  volumeCoverage: number
   rows: BoardRow[]
 }
 
-/** TSLA (index 9) trades only $100K a day: thin. */
-const dexBody = { pairs: TICKERS.map((t, i) => ({ pairAddress: t.pool, volume: { h24: i === 9 ? 100_000 : 5_000_000 } })) }
+/** A third of a day of blocks per call; TSLA (index 9) trades only $100K a day: thin. */
+const THIRD_OF_A_DAY: SwapReading = {
+  blocks: (86_400 * 5) / 3,
+  volumes: new Map<string, SwapVolume>(TICKERS.map((t, i) => [t.ticker, { volumeUsd: (i === 9 ? 100_000 : 5_000_000) / 3, count: 1 }])),
+}
 
-async function record(offsetMinutes: number) {
-  await insertSnapshots(env.DB, buildSnapshotRows(TICKERS, decodeSnapshot(TICKERS, fullResults()), MINUTE(offsetMinutes)))
+async function record(offsetMinutes: number, swaps: SwapReading | null = THIRD_OF_A_DAY) {
+  await insertSnapshots(env.DB, buildSnapshotRows(TICKERS, decodeSnapshot(TICKERS, fullResults()), MINUTE(offsetMinutes), swaps))
 }
 
 async function getBoard(): Promise<{ status: number; body: { success: boolean; data: Board } }> {
@@ -41,12 +44,9 @@ async function getBoard(): Promise<{ status: number; body: { success: boolean; d
   return { status: res.status, body: await res.json() }
 }
 
-let fetchSpy: ReturnType<typeof vi.spyOn>
-
 beforeEach(async () => {
   await env.DB.exec('DELETE FROM snapshots')
   vi.useFakeTimers({ toFake: ['Date'] })
-  fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(dexBody)))
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -62,7 +62,7 @@ describe('GET /api/board', () => {
     const { status, body } = await getBoard()
     expect(status).toBe(200)
     expect(body.data.market.phase).toBe('weekend')
-    expect(body.data.volumeSource).toBe('dexscreener')
+    expect(body.data.volumeCoverage).toBeCloseTo(1, 6)
     const rows = body.data.rows
     expect(rows).toHaveLength(TICKERS.length)
     // Paused (META) and no-data rows go last; the rest by |gap|, largest first.
@@ -71,7 +71,8 @@ describe('GET /api/board', () => {
     expect(gaps).toEqual([...gaps].sort((a, b) => b - a))
     const tsla = rows.find((r) => r.ticker === 'TSLA')
     // Depth from the snapshot: 500,000 USDC + 1,000 shares at $1.
-    expect(tsla).toMatchObject({ symbol: 'TSLAc', liquidity: 'thin', volume24hUsd: 100_000, headline: false })
+    expect(tsla).toMatchObject({ symbol: 'TSLAc', liquidity: 'thin', headline: false })
+    expect(tsla?.volume24hUsd).toBeCloseTo(100_000, 3)
     expect(tsla?.depthUsd).toBeCloseTo(501_000, 0)
     const aapl = rows.find((r) => r.ticker === 'AAPL')
     expect(aapl).toMatchObject({ liquidity: 'ok', headline: true })
@@ -79,26 +80,23 @@ describe('GET /api/board', () => {
     expect(aapl?.spark).toEqual([100, 100, 100])
   })
 
-  it('still answers when both volume sources are down, with liquidity unknown', async () => {
+  it('leaves liquidity unknown until the swap logs cover 90% of the last day', async () => {
     vi.setSystemTime(NOW_MS + 7 * 60_000)
-    await record(7)
-    fetchSpy.mockImplementation(async () => new Response('busy', { status: 429 }))
+    await record(6)
+    await record(7, null)
     const { body } = await getBoard()
-    expect(body.data.volumeSource).toBe('unavailable')
-    expect(body.data.volumeError).toBe('DexScreener HTTP 429; GeckoTerminal HTTP 429')
-    expect(body.data.rows[0].depthUsd).toBeGreaterThan(0)
+    expect(body.data.volumeCoverage).toBeCloseTo(1 / 3, 6)
     expect(body.data.rows.every((r) => r.liquidity === 'unknown' && !r.headline)).toBe(true)
+    expect(body.data.rows[0].depthUsd).toBeGreaterThan(0)
   })
 
   it('serves a repeat request in the same minute from the edge cache', async () => {
     vi.setSystemTime(NOW_MS + 13 * 60_000)
     await record(13)
     await getBoard()
-    const calls = fetchSpy.mock.calls.length
     await env.DB.exec('DELETE FROM snapshots')
     const { body } = await getBoard()
     expect(body.data.rows).toHaveLength(TICKERS.length)
-    expect(fetchSpy.mock.calls.length).toBe(calls)
   })
 
   it('returns an empty board before anything is recorded', async () => {

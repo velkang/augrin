@@ -1,6 +1,6 @@
 import { FEED_DECIMALS, MULTIPLIER_DECIMALS, STOCK_DECIMALS, USDC_DECIMALS, type TickerConfig } from '@augrin/chain'
 import { e18ToNumber, fixedToNumber, poolPriceE18 } from '@augrin/chain'
-import type { Snapshot, Slot0Read, TickerRead } from '@augrin/chain'
+import type { Snapshot, Slot0Read, SwapVolume, TickerRead } from '@augrin/chain'
 
 export interface SnapshotRow {
   readonly minuteTs: number
@@ -21,6 +21,16 @@ export interface SnapshotRow {
   readonly quoteBalance: number | null
   readonly stockBalance: number | null
   readonly depthUsd: number | null
+  /** USDC swapped in this minute's blocks, the number of swaps, and how many blocks that covers (null: read failed). */
+  readonly swapVolumeUsd: number | null
+  readonly swapCount: number | null
+  readonly swapBlocks: number | null
+}
+
+/** This minute's swap volumes, for every ticker, and the blocks they cover. */
+export interface SwapReading {
+  readonly volumes: ReadonlyMap<string, SwapVolume>
+  readonly blocks: number
 }
 
 export const minuteOf = (timeMs: number): number => Math.floor(timeMs / 60_000) * 60
@@ -41,7 +51,8 @@ function depthOf(quote: number | null, stock: number | null, poolPrice: number |
   return quote === null || stock === null || poolPrice === null ? null : quote + stock * poolPrice
 }
 
-function rowFor(read: TickerRead, cfg: TickerConfig, base: Pick<SnapshotRow, 'minuteTs' | 'blockNumber' | 'blockTimestamp'>): SnapshotRow {
+function rowFor(read: TickerRead, cfg: TickerConfig, base: Pick<SnapshotRow, 'minuteTs' | 'blockNumber' | 'blockTimestamp'>, swaps: SwapReading | null): SnapshotRow {
+  const swap = swaps?.volumes.get(read.ticker) ?? null
   const { slot0, round, oracle } = read
   const poolPrice = slot0 ? priceOf(slot0, cfg) : null
   const quoteBalance = read.quoteBalance === null ? null : fixedToNumber(read.quoteBalance, USDC_DECIMALS)
@@ -62,11 +73,14 @@ function rowFor(read: TickerRead, cfg: TickerConfig, base: Pick<SnapshotRow, 'mi
     quoteBalance,
     stockBalance,
     depthUsd: depthOf(quoteBalance, stockBalance, poolPrice),
+    swapVolumeUsd: swap ? swap.volumeUsd : null,
+    swapCount: swap ? swap.count : null,
+    swapBlocks: swap ? (swaps?.blocks ?? null) : null,
   }
 }
 
 /** One row per ticker. `tickers` and `snapshot.reads` share the same order. */
-export function buildSnapshotRows(tickers: readonly TickerConfig[], snapshot: Snapshot, minuteTs: number): readonly SnapshotRow[] {
+export function buildSnapshotRows(tickers: readonly TickerConfig[], snapshot: Snapshot, minuteTs: number, swaps: SwapReading | null = null): readonly SnapshotRow[] {
   const base = { minuteTs, blockNumber: Number(snapshot.blockNumber), blockTimestamp: Number(snapshot.blockTimestamp) }
-  return snapshot.reads.map((read, i) => rowFor(read, tickers[i], base))
+  return snapshot.reads.map((read, i) => rowFor(read, tickers[i], base, swaps))
 }

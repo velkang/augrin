@@ -3,8 +3,8 @@ import type { SnapshotRow } from './snapshot-rows'
 const INSERT_SQL = `INSERT OR IGNORE INTO snapshots
   (minute_ts, ticker, block_number, block_timestamp, sqrt_price_x96, tick, pool_price,
    cl_round_id, cl_answer, cl_price, cl_updated_at, multiplier_wad, multiplier, paused,
-   quote_balance, stock_balance, depth_usd)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+   quote_balance, stock_balance, depth_usd, swap_volume_usd, swap_count, swap_blocks)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 
 /** Insert-only: a repeated (ticker, minute) is ignored, never updated. Returns rows written. */
 export async function insertSnapshots(db: D1Database, rows: readonly SnapshotRow[]): Promise<number> {
@@ -15,7 +15,7 @@ export async function insertSnapshots(db: D1Database, rows: readonly SnapshotRow
       stmt.bind(
         r.minuteTs, r.ticker, r.blockNumber, r.blockTimestamp, r.sqrtPriceX96, r.tick, r.poolPrice,
         r.clRoundId, r.clAnswer, r.clPrice, r.clUpdatedAt, r.multiplierWad, r.multiplier, r.paused,
-        r.quoteBalance, r.stockBalance, r.depthUsd,
+        r.quoteBalance, r.stockBalance, r.depthUsd, r.swapVolumeUsd, r.swapCount, r.swapBlocks,
       ),
     ),
   )

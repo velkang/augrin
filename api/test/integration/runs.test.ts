@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createScheduledController, env } from 'cloudflare:test'
 import worker from '../../src/index'
-import { fullResults, rpcResponse } from '@augrin/chain/testing'
+import { fullResults, rpcByMethod } from '@augrin/chain/testing'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -13,7 +13,7 @@ const lastRun = () =>
 
 describe('cron run log', () => {
   it('logs a successful run', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => rpcResponse(fullResults({ failTicker: 1 }))))
+    vi.stubGlobal('fetch', vi.fn(rpcByMethod(fullResults({ failTicker: 1 }))))
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     await worker.scheduled(createScheduledController({ scheduledTime: 1_910_000_040_000, cron: '* * * * *' }), env)
     expect(await lastRun()).toMatchObject({ minute_ts: 1_910_000_040, ok: 1, inserted: 10, failed: 'AMZN', error: null })

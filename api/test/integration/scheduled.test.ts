@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createExecutionContext, createScheduledController, env } from 'cloudflare:test'
 import worker from '../../src/index'
-import { fullResults, rpcResponse } from '@augrin/chain/testing'
+import { fullResults, rpcByMethod } from '@augrin/chain/testing'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -10,17 +10,17 @@ afterEach(() => {
 
 describe('scheduled handler', () => {
   it('records one minute of snapshots using the configured RPC URL', async () => {
-    const fetchMock = vi.fn(async () => rpcResponse(fullResults()))
+    const fetchMock = vi.fn(rpcByMethod(fullResults()))
     vi.stubGlobal('fetch', fetchMock)
     await worker.scheduled(createScheduledController({ scheduledTime: 1_900_000_020_000, cron: '* * * * *' }), env)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
     expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe('https://rpc.test')
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM snapshots WHERE minute_ts = 1900000020').first<{ n: number }>()
     expect(n?.n).toBe(10)
   })
 
   it('warns when some tickers failed to read', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => rpcResponse(fullResults({ failTicker: 0 }))))
+    vi.stubGlobal('fetch', vi.fn(rpcByMethod(fullResults({ failTicker: 0 }))))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     await worker.scheduled(createScheduledController({ scheduledTime: 1_900_000_080_000, cron: '* * * * *' }), env)
     expect(warn).toHaveBeenCalledOnce()
@@ -29,7 +29,7 @@ describe('scheduled handler', () => {
 
 describe('scheduled handler, repeated minute', () => {
   it('warns when fewer rows than tickers were written', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => rpcResponse(fullResults())))
+    vi.stubGlobal('fetch', vi.fn(rpcByMethod(fullResults())))
     const controller = createScheduledController({ scheduledTime: 1_900_000_140_000, cron: '* * * * *' })
     await worker.scheduled(controller, env)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)

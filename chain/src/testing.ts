@@ -27,9 +27,9 @@ export function tickerResults(index: number): Result[] {
   ]
 }
 
-export function blockResults(): Result[] {
+export function blockResults(blockNumber: bigint = BLOCK_NUMBER): Result[] {
   return [
-    ok(encodeFunctionResult({ abi: multicall3Abi, functionName: 'getBlockNumber', result: BLOCK_NUMBER })),
+    ok(encodeFunctionResult({ abi: multicall3Abi, functionName: 'getBlockNumber', result: blockNumber })),
     ok(encodeFunctionResult({ abi: multicall3Abi, functionName: 'getCurrentBlockTimestamp', result: BLOCK_TIMESTAMP })),
   ]
 }
@@ -38,11 +38,19 @@ export function encodeAggregateResult(results: Result[]): Hex {
   return encodeFunctionResult({ abi: multicall3Abi, functionName: 'aggregate3', result: results })
 }
 
-export function fullResults({ failTicker }: { failTicker?: number } = {}): Hex {
+export function fullResults({ failTicker, blockNumber }: { failTicker?: number; blockNumber?: bigint } = {}): Hex {
   const perTicker = TICKERS.flatMap((_, i) => (i === failTicker ? [fail, fail, fail, fail, fail] : tickerResults(i)))
-  return encodeAggregateResult([...blockResults(), ...perTicker])
+  return encodeAggregateResult([...blockResults(blockNumber), ...perTicker])
 }
 
 export const rpcResponse = (result: unknown) =>
   new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result }), { headers: { 'content-type': 'application/json' } })
 
+
+/** A fetch stand-in for the recorder: eth_call gets `multicallHex`, eth_getLogs gets `logs`. */
+export function rpcByMethod(multicallHex: Hex, logs: readonly unknown[] = []) {
+  return async (_input: unknown, init?: RequestInit): Promise<Response> => {
+    const { method } = JSON.parse(String(init?.body)) as { method: string }
+    return rpcResponse(method === 'eth_getLogs' ? logs : multicallHex)
+  }
+}

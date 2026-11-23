@@ -59,9 +59,7 @@ let fetchSpy: ReturnType<typeof vi.spyOn>
 beforeEach(async () => {
   await env.DB.exec('DELETE FROM snapshots')
   vi.useFakeTimers({ toFake: ['Date'] })
-  fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-    if (url.includes('dexscreener') || url.includes('geckoterminal')) return new Response(JSON.stringify({ pairs: [] }))
+  fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
     const body = JSON.parse(String(init?.body)) as { params: [{ to: string }] }
     expect(body.params[0].to.toLowerCase()).toBe(CALL_LOG.toLowerCase())
     return rpcResponse(gapInfoHex)
