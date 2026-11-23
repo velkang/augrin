@@ -36,7 +36,8 @@ export const ONCHAIN_GAP_CACHE_SECONDS = 60
 export const TICKER_CACHE_SECONDS = 60
 export const SPARK_HOURS = 48
 export const SPARK_BUCKET_SECONDS = 15 * 60
-export const HISTORY_BUCKET_SECONDS = 5 * 60
+/** 24 h volume and ticker charts change once per 15-minute bar: cached that long (D1 bills rows read). */
+export const BAR_CACHE_SECONDS = 15 * 60
 export const HISTORY_MAX_HOURS = 168
 /** Edge cache keys live under this made-up origin; it is never fetched. */
 export const CACHE_ORIGIN = 'https://cache.augrin.internal'

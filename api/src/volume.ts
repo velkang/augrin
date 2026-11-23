@@ -19,12 +19,12 @@ interface VolumeRow {
   readonly blocks: number | null
 }
 
-/** 24 h volume per pool from the recorded per-minute swap volumes. */
+/** 24 h volume per pool from the 15-minute bars (the last 96 bars; ~960 rows read). */
 export async function readVolumes24h(db: D1Database, nowS: number): Promise<Volumes24h> {
   const { results } = await db
     .prepare(
-      `SELECT ticker, SUM(swap_volume_usd) AS volume, SUM(swap_blocks) AS blocks FROM snapshots
-       WHERE minute_ts > ?1 AND swap_blocks IS NOT NULL GROUP BY ticker`,
+      `SELECT ticker, SUM(volume_usd) AS volume, SUM(volume_blocks) AS blocks FROM bars_15m
+       WHERE bucket_ts > ?1 AND volume_blocks IS NOT NULL GROUP BY ticker`,
     )
     .bind(nowS - DAY_SECONDS)
     .all<VolumeRow>()

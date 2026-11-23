@@ -1,6 +1,7 @@
 import { CALL_LOG, rpcUrlsOf } from '@augrin/chain'
 import type { Address } from 'viem'
-import { HISTORY_BUCKET_SECONDS, ONCHAIN_GAP_CACHE_SECONDS, TICKER_CACHE_SECONDS } from './config'
+import { BAR_CACHE_SECONDS, ONCHAIN_GAP_CACHE_SECONDS, TICKER_CACHE_SECONDS } from './config'
+import { BAR_SECONDS } from './bars'
 import { getBoard, type BoardRow } from './board'
 import type { MarketStatus } from './calendar'
 import { bucketOf, cached } from './edge-cache'
@@ -35,7 +36,7 @@ async function readOnchainGap(env: Env, ticker: string, nowMs: number): Promise<
 /** The chart starts at the open of the current or most recent session, unless `hours` is given. */
 function sinceOf(sessionOpenMs: number, nowMs: number, hours: number | null): number {
   const fromMs = hours === null ? sessionOpenMs : nowMs - hours * 3_600_000
-  return bucketOf(fromMs, HISTORY_BUCKET_SECONDS)
+  return bucketOf(fromMs, BAR_SECONDS)
 }
 
 /** null for an unknown ticker. `ticker` is matched case-insensitively. Cached per ticker, window and minute. */
@@ -51,7 +52,9 @@ async function loadTickerPage(env: Env, ticker: string, symbol: string, nowMs: n
   const board = await getBoard(env.DB, nowMs)
   const sinceTs = sinceOf(board.market.sessionOpenMs, nowMs, hours)
   const [history, onchain] = await Promise.all([
-    readTickerHistory(env.DB, config.ticker, sinceTs, HISTORY_BUCKET_SECONDS),
+    cached(`history:${config.ticker}:${sinceTs}:${bucketOf(nowMs, BAR_CACHE_SECONDS)}`, BAR_CACHE_SECONDS, () =>
+      readTickerHistory(env.DB, config.ticker, sinceTs),
+    ),
     readOnchainGap(env, config.ticker, nowMs),
   ])
   return {

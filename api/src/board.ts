@@ -1,9 +1,9 @@
-import { BOARD_CACHE_SECONDS, MIN_VOLUME_COVERAGE, SPARK_BUCKET_SECONDS, SPARK_HOURS } from './config'
+import { BAR_CACHE_SECONDS, BOARD_CACHE_SECONDS, MIN_VOLUME_COVERAGE, SPARK_BUCKET_SECONDS, SPARK_HOURS } from './config'
 import { bucketOf, cached } from './edge-cache'
 import { readSparklines } from './history'
 import { readLatestGaps, type LatestGaps, type TickerGap } from './latest-gaps'
 import { poolOfTicker, TICKER_BY_NAME } from './tickers'
-import { readVolumes24h } from './volume'
+import { readVolumes24h, type Volumes24h } from './volume'
 
 export interface BoardRow extends TickerGap {
   readonly symbol: string
@@ -31,17 +31,26 @@ function rank(a: BoardRow, b: BoardRow): number {
 async function cachedSparklines(db: D1Database, nowMs: number): Promise<ReadonlyMap<string, readonly number[]>> {
   const bucket = bucketOf(nowMs, SPARK_BUCKET_SECONDS)
   const entries = await cached(`spark:${bucket}`, SPARK_BUCKET_SECONDS, async () => {
-    const sparks = await readSparklines(db, bucketOf(nowMs - SPARK_HOURS * 3_600_000, SPARK_BUCKET_SECONDS), SPARK_BUCKET_SECONDS)
+    const sparks = await readSparklines(db, bucketOf(nowMs - SPARK_HOURS * 3_600_000, SPARK_BUCKET_SECONDS))
     return [...sparks.entries()]
   })
   return new Map(entries)
+}
+
+/** 24 h volume, cached per 15-minute bar. */
+async function cachedVolumes(db: D1Database, nowMs: number): Promise<Volumes24h> {
+  const cachedValue = await cached(`volumes:${bucketOf(nowMs, BAR_CACHE_SECONDS)}`, BAR_CACHE_SECONDS, async () => {
+    const { volumes, coverage } = await readVolumes24h(db, Math.floor(nowMs / 1000))
+    return { entries: [...volumes.entries()], coverage }
+  })
+  return { volumes: new Map(cachedValue.entries), coverage: cachedValue.coverage }
 }
 
 export async function buildBoard(db: D1Database, nowMs: number): Promise<Board> {
   const [latest, sparks, { volumes, coverage }] = await Promise.all([
     readLatestGaps(db, nowMs),
     cachedSparklines(db, nowMs),
-    readVolumes24h(db, Math.floor(nowMs / 1000)),
+    cachedVolumes(db, nowMs),
   ])
   const shownVolumes = coverage >= MIN_VOLUME_COVERAGE ? volumes : null
   const rows = latest.gaps.map(

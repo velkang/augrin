@@ -7,6 +7,7 @@ import { readPreviousBlock, swapWindow } from './swap-window'
 import type { SwapReading } from './snapshot-rows'
 import { buildSnapshotRows, minuteOf } from './snapshot-rows'
 import { insertSnapshots } from './snapshots'
+import { refreshBar } from './bars'
 
 export interface RecordInput {
   readonly db: D1Database
@@ -59,6 +60,7 @@ export async function recordSnapshot({ db, rpcUrls, hypersyncToken, scheduledTim
   const { swaps, error: volumeError } = await readSwaps({ db, token: hypersyncToken, snapshot, minuteTs, fetcher })
   const rows = buildSnapshotRows(TICKERS, snapshot, minuteTs, swaps)
   const inserted = await insertSnapshots(db, rows)
+  await refreshBar(db, minuteTs)
   const failedTickers = snapshot.reads.filter((r) => !r.slot0 || !r.round || !r.oracle).map((r) => r.ticker)
   return { minuteTs, inserted, failedTickers, volumeError }
 }

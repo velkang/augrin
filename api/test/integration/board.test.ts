@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from 'cloudflare:test'
 import worker from '../../src/index'
 import { insertSnapshots } from '../../src/snapshots'
+import { refreshBar } from '../../src/bars'
 import { buildSnapshotRows } from '../../src/snapshot-rows'
 import type { SwapVolume } from '@augrin/chain'
 import { decodeSnapshot, TICKERS } from '@augrin/chain'
@@ -31,6 +32,7 @@ interface Board {
 
 async function record(offsetMinutes: number) {
   await insertSnapshots(env.DB, buildSnapshotRows(TICKERS, decodeSnapshot(TICKERS, fullResults()), MINUTE(offsetMinutes)))
+  await refreshBar(env.DB, MINUTE(offsetMinutes))
 }
 
 async function getBoard(): Promise<{ status: number; body: { success: boolean; data: Board } }> {
@@ -39,7 +41,7 @@ async function getBoard(): Promise<{ status: number; body: { success: boolean; d
 }
 
 beforeEach(async () => {
-  await env.DB.exec('DELETE FROM snapshots')
+  await env.DB.exec('DELETE FROM snapshots; DELETE FROM bars_15m')
   vi.useFakeTimers({ toFake: ['Date'] })
 })
 afterEach(() => {
@@ -84,7 +86,7 @@ describe('GET /api/board', () => {
     vi.setSystemTime(NOW_MS + 13 * 60_000)
     await record(13)
     await getBoard()
-    await env.DB.exec('DELETE FROM snapshots')
+    await env.DB.exec('DELETE FROM snapshots; DELETE FROM bars_15m')
     const { body } = await getBoard()
     expect(body.data.rows).toHaveLength(TICKERS.length)
   })
@@ -93,6 +95,7 @@ describe('GET /api/board', () => {
     vi.setSystemTime(NOW_MS + 30 * 60_000)
     const fullDay = { blocks: 86_400 * 5, volumes: new Map<string, SwapVolume>(TICKERS.map((t, i) => [t.ticker, { volumeUsd: 1_000 * (i + 1), count: 1 }])) }
     await insertSnapshots(env.DB, buildSnapshotRows(TICKERS, decodeSnapshot(TICKERS, fullResults()), MINUTE(30), fullDay))
+    await refreshBar(env.DB, MINUTE(30))
     const { body } = await getBoard()
     expect(body.data.volumeCoverage).toBe(1)
     expect(body.data.rows.find((r) => r.ticker === 'AMZN')?.volume24hUsd).toBe(2_000)
@@ -100,8 +103,9 @@ describe('GET /api/board', () => {
   })
 
   it('hides volume while the logs cover less than 90% of the day', async () => {
-    vi.setSystemTime(NOW_MS + 40 * 60_000)
-    await record(40)
+    // A new 15-minute bar, so the volume cached by the test above doesn't apply.
+    vi.setSystemTime(NOW_MS + 50 * 60_000)
+    await record(50)
     const { body } = await getBoard()
     expect(body.data.volumeCoverage).toBe(0)
     expect(body.data.rows.every((r) => r.volume24hUsd === null)).toBe(true)

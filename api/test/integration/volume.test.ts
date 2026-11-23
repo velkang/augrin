@@ -3,6 +3,7 @@ import { env } from 'cloudflare:test'
 import { decodeSnapshot, TICKERS, type SwapVolume } from '@augrin/chain'
 import { fullResults } from '@augrin/chain/testing'
 import { insertSnapshots } from '../../src/snapshots'
+import { refreshBar } from '../../src/bars'
 import { buildSnapshotRows, type SwapReading } from '../../src/snapshot-rows'
 import { readVolumes24h } from '../../src/volume'
 
@@ -15,10 +16,11 @@ function swaps(volumeUsd: number, blocks: number): SwapReading {
 
 async function record(minuteTs: number, reading: SwapReading | null) {
   await insertSnapshots(env.DB, buildSnapshotRows(TICKERS, decodeSnapshot(TICKERS, fullResults()), minuteTs, reading))
+  await refreshBar(env.DB, minuteTs)
 }
 
 beforeEach(async () => {
-  await env.DB.exec('DELETE FROM snapshots')
+  await env.DB.exec('DELETE FROM snapshots; DELETE FROM bars_15m')
 })
 
 describe('readVolumes24h', () => {

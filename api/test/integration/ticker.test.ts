@@ -3,6 +3,7 @@ import { env } from 'cloudflare:test'
 import { encodeFunctionResult, parseAbi } from 'viem'
 import worker from '../../src/index'
 import { insertSnapshots } from '../../src/snapshots'
+import { refreshBar } from '../../src/bars'
 import { buildSnapshotRows } from '../../src/snapshot-rows'
 import { CALL_LOG, decodeSnapshot, TICKERS } from '@augrin/chain'
 import { fullResults, rpcResponse } from '@augrin/chain/testing'
@@ -47,6 +48,7 @@ interface TickerBody {
 
 async function record(ts: number) {
   await insertSnapshots(env.DB, buildSnapshotRows(TICKERS, decodeSnapshot(TICKERS, fullResults()), ts))
+  await refreshBar(env.DB, ts)
 }
 
 async function get(path: string): Promise<{ status: number; body: TickerBody }> {
@@ -57,7 +59,7 @@ async function get(path: string): Promise<{ status: number; body: TickerBody }> 
 let fetchSpy: ReturnType<typeof vi.spyOn>
 
 beforeEach(async () => {
-  await env.DB.exec('DELETE FROM snapshots')
+  await env.DB.exec('DELETE FROM snapshots; DELETE FROM bars_15m')
   vi.useFakeTimers({ toFake: ['Date'] })
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
     const body = JSON.parse(String(init?.body)) as { params: [{ to: string }] }
@@ -108,7 +110,7 @@ describe('GET /api/tickers/:ticker', () => {
     vi.setSystemTime(NOW_MS + 4 * 60_000)
     await record(NOW_MS / 1000 + 180)
     const first = await get('/api/tickers/MSFT')
-    await env.DB.exec('DELETE FROM snapshots')
+    await env.DB.exec('DELETE FROM snapshots; DELETE FROM bars_15m')
     const again = await get('/api/tickers/MSFT')
     expect(again.body.data.row?.status).toBe('ok')
     expect(again.body.data.history).toEqual(first.body.data.history)
@@ -118,7 +120,7 @@ describe('GET /api/tickers/:ticker', () => {
     vi.setSystemTime(NOW_MS + 5 * 60_000)
     await record(NOW_MS / 1000 + 240)
     await worker.fetch(new Request('https://augrin.test/api/board'), env, {} as ExecutionContext)
-    await env.DB.exec('DELETE FROM snapshots')
+    await env.DB.exec('DELETE FROM snapshots; DELETE FROM bars_15m')
     const { body } = await get('/api/tickers/GOOGL')
     expect(body.data.row?.status).toBe('ok')
     expect(body.data.history).toEqual([])
