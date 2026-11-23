@@ -3,6 +3,7 @@ import { env } from 'cloudflare:test'
 import worker from '../../src/index'
 import { insertSnapshots } from '../../src/snapshots'
 import { buildSnapshotRows } from '../../src/snapshot-rows'
+import type { SwapVolume } from '@augrin/chain'
 import { decodeSnapshot, TICKERS } from '@augrin/chain'
 import { fullResults } from '@augrin/chain/testing'
 
@@ -17,12 +18,14 @@ interface BoardRow {
   gap: number | null
   liquidity: string
   depthUsd: number | null
+  volume24hUsd: number | null
   headline: boolean
   spark: number[]
 }
 interface Board {
   market: { phase: string; nextOpenMs: number }
   minuteTs: number
+  volumeCoverage: number
   rows: BoardRow[]
 }
 
@@ -84,6 +87,24 @@ describe('GET /api/board', () => {
     await env.DB.exec('DELETE FROM snapshots')
     const { body } = await getBoard()
     expect(body.data.rows).toHaveLength(TICKERS.length)
+  })
+
+  it('shows 24 h volume once the swap logs cover 90% of the day, without changing the liquidity rule', async () => {
+    vi.setSystemTime(NOW_MS + 30 * 60_000)
+    const fullDay = { blocks: 86_400 * 5, volumes: new Map<string, SwapVolume>(TICKERS.map((t, i) => [t.ticker, { volumeUsd: 1_000 * (i + 1), count: 1 }])) }
+    await insertSnapshots(env.DB, buildSnapshotRows(TICKERS, decodeSnapshot(TICKERS, fullResults()), MINUTE(30), fullDay))
+    const { body } = await getBoard()
+    expect(body.data.volumeCoverage).toBe(1)
+    expect(body.data.rows.find((r) => r.ticker === 'AMZN')?.volume24hUsd).toBe(2_000)
+    expect(body.data.rows.find((r) => r.ticker === 'AAPL')).toMatchObject({ volume24hUsd: 1_000, liquidity: 'ok' })
+  })
+
+  it('hides volume while the logs cover less than 90% of the day', async () => {
+    vi.setSystemTime(NOW_MS + 40 * 60_000)
+    await record(40)
+    const { body } = await getBoard()
+    expect(body.data.volumeCoverage).toBe(0)
+    expect(body.data.rows.every((r) => r.volume24hUsd === null)).toBe(true)
   })
 
   it('returns an empty board before anything is recorded', async () => {

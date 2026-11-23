@@ -40,3 +40,18 @@ export const HISTORY_BUCKET_SECONDS = 5 * 60
 export const HISTORY_MAX_HOURS = 168
 /** Edge cache keys live under this made-up origin; it is never fetched. */
 export const CACHE_ORIGIN = 'https://cache.augrin.internal'
+
+/**
+ * Swap volume (24 h), from Envio HyperSync: the pools' Swap logs each minute. Base makes 5 blocks a second
+ * (measured 2026-11-23). GeckoTerminal/DexScreener answer 429 to Cloudflare egress and keyless RPCs cap eth_getLogs.
+ */
+export const HYPERSYNC_URL = 'https://base.hypersync.xyz/query'
+export const HYPERSYNC_TIMEOUT_MS = 8_000
+/** HyperSync may stop early (~10 s of scanning per request); follow next_block at most this many times. */
+export const HYPERSYNC_MAX_PAGES = 5
+export const BLOCKS_PER_SECOND = 5
+export const BLOCKS_PER_MINUTE = BLOCKS_PER_SECOND * 60
+/** The most blocks one minute's read covers (30 minutes); after a longer outage the oldest blocks are skipped. */
+export const MAX_LOG_BLOCKS = 9_000
+/** 24 h volume is shown only if the recorded logs cover at least this share of the day's blocks. */
+export const MIN_VOLUME_COVERAGE = 0.9

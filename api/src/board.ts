@@ -1,16 +1,21 @@
-import { BOARD_CACHE_SECONDS, SPARK_BUCKET_SECONDS, SPARK_HOURS } from './config'
+import { BOARD_CACHE_SECONDS, MIN_VOLUME_COVERAGE, SPARK_BUCKET_SECONDS, SPARK_HOURS } from './config'
 import { bucketOf, cached } from './edge-cache'
 import { readSparklines } from './history'
 import { readLatestGaps, type LatestGaps, type TickerGap } from './latest-gaps'
-import { TICKER_BY_NAME } from './tickers'
+import { poolOfTicker, TICKER_BY_NAME } from './tickers'
+import { readVolumes24h } from './volume'
 
 export interface BoardRow extends TickerGap {
   readonly symbol: string
+  /** USDC swapped in the pool over the last 24 h (HyperSync swap logs); null until they cover 90% of the day. Display only. */
+  readonly volume24hUsd: number | null
   /** Average Base pool price per 15 minutes over the last 48 h, oldest first. */
   readonly spark: readonly number[]
 }
 
 export interface Board extends Omit<LatestGaps, 'gaps'> {
+  /** Share of the last 24 h covered by recorded swap logs (0–1). */
+  readonly volumeCoverage: number
   readonly rows: readonly BoardRow[]
 }
 
@@ -33,14 +38,25 @@ async function cachedSparklines(db: D1Database, nowMs: number): Promise<Readonly
 }
 
 export async function buildBoard(db: D1Database, nowMs: number): Promise<Board> {
-  const [latest, sparks] = await Promise.all([readLatestGaps(db, nowMs), cachedSparklines(db, nowMs)])
+  const [latest, sparks, { volumes, coverage }] = await Promise.all([
+    readLatestGaps(db, nowMs),
+    cachedSparklines(db, nowMs),
+    readVolumes24h(db, Math.floor(nowMs / 1000)),
+  ])
+  const shownVolumes = coverage >= MIN_VOLUME_COVERAGE ? volumes : null
   const rows = latest.gaps.map(
-    (g): BoardRow => ({ ...g, symbol: TICKER_BY_NAME.get(g.ticker)?.symbol ?? g.ticker, spark: sparks.get(g.ticker) ?? [] }),
+    (g): BoardRow => ({
+      ...g,
+      symbol: TICKER_BY_NAME.get(g.ticker)?.symbol ?? g.ticker,
+      volume24hUsd: shownVolumes?.get(poolOfTicker(g.ticker)) ?? null,
+      spark: sparks.get(g.ticker) ?? [],
+    }),
   )
   return {
     market: latest.market,
     minuteTs: latest.minuteTs,
     snapshotAgeMinutes: latest.snapshotAgeMinutes,
+    volumeCoverage: coverage,
     rows: [...rows].sort(rank),
   }
 }

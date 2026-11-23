@@ -16,7 +16,7 @@ describe('cron run log', () => {
     vi.stubGlobal('fetch', vi.fn(rpcByMethod(fullResults({ failTicker: 1 }))))
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     await worker.scheduled(createScheduledController({ scheduledTime: 1_910_000_040_000, cron: '* * * * *' }), env)
-    expect(await lastRun()).toMatchObject({ minute_ts: 1_910_000_040, ok: 1, inserted: 10, failed: 'AMZN', error: null })
+    expect(await lastRun()).toMatchObject({ minute_ts: 1_910_000_040, ok: 1, inserted: 10, failed: 'AMZN', error: 'swap logs: no HYPERSYNC_TOKEN set' })
   })
 
   it('logs a failed run with its error and rethrows so the failure shows in Cloudflare', async () => {
