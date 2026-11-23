@@ -25,6 +25,7 @@ interface Board {
   market: { phase: string; nextOpenMs: number }
   minuteTs: number
   liquiditySource: string
+  liquidityError: string | null
   rows: BoardRow[]
 }
 
@@ -85,6 +86,7 @@ describe('GET /api/board', () => {
     fetchSpy.mockImplementation(async () => new Response('busy', { status: 429 }))
     const { body } = await getBoard()
     expect(body.data.liquiditySource).toBe('unavailable')
+    expect(body.data.liquidityError).toBe('GeckoTerminal HTTP 429')
     expect(body.data.rows.every((r) => r.liquidity === 'unknown' && !r.headline)).toBe(true)
   })
 

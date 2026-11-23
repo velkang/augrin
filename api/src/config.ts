@@ -33,6 +33,8 @@ export const STALE_BEFORE_CLOSE_HOURS = 1
 /** Board and ticker page (Day 3). */
 export const GECKO_POOLS_URL = 'https://api.geckoterminal.com/api/v2/networks/base/pools/multi/'
 export const GECKO_TIMEOUT_MS = 5_000
+/** Some public APIs refuse requests without a user agent (Workers send none by default). */
+export const HTTP_USER_AGENT = 'augrin/0.1 (+https://augrin-web.velikanghost.workers.dev)'
 /** GeckoTerminal's free API allows ~30 calls/min; liquidity barely moves, so one call per 5 minutes. */
 export const LIQUIDITY_CACHE_SECONDS = 300
 export const BOARD_CACHE_SECONDS = 30

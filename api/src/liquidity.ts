@@ -1,4 +1,4 @@
-import { GECKO_POOLS_URL, GECKO_TIMEOUT_MS } from './config'
+import { GECKO_POOLS_URL, GECKO_TIMEOUT_MS, HTTP_USER_AGENT } from './config'
 import type { Liquidity } from './gap'
 
 export type LiquidityFetcher = (url: string, init: RequestInit) => Promise<Response>
@@ -28,17 +28,23 @@ export function parseGeckoPools(body: unknown): LiquidityMap {
   return new Map(items.map(entryOf).filter((e): e is readonly [string, Liquidity] => e !== null))
 }
 
-/** One request for all pools. Returns null when GeckoTerminal is unavailable; the board then shows "unknown". */
+export type LiquidityResult =
+  | { readonly ok: true; readonly pools: LiquidityMap }
+  | { readonly ok: false; readonly error: string }
+
+/** One request for all pools. On failure the reason is returned (the board shows liquidity as "unknown"). */
 export async function fetchLiquidity(
   pools: readonly string[],
   fetcher: LiquidityFetcher = (url, init) => fetch(url, init),
-): Promise<LiquidityMap | null> {
+): Promise<LiquidityResult> {
   const url = GECKO_POOLS_URL + pools.map((p) => p.toLowerCase()).join(',')
   try {
-    const res = await fetcher(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(GECKO_TIMEOUT_MS) })
-    if (!res.ok) return null
-    return parseGeckoPools(await res.json())
-  } catch {
-    return null
+    const res = await fetcher(url, { headers: { accept: 'application/json', 'user-agent': HTTP_USER_AGENT }, signal: AbortSignal.timeout(GECKO_TIMEOUT_MS) })
+    if (!res.ok) return { ok: false, error: `GeckoTerminal HTTP ${res.status}` }
+    const body: unknown = await res.json().catch(() => null)
+    if (body === null) return { ok: false, error: 'GeckoTerminal returned non-JSON' }
+    return { ok: true, pools: parseGeckoPools(body) }
+  } catch (error) {
+    return { ok: false, error: `GeckoTerminal unreachable: ${error instanceof Error ? error.name : 'error'}` }
   }
 }

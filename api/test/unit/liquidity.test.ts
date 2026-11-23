@@ -33,12 +33,13 @@ describe('fetchLiquidity', () => {
     }
     const map = await fetchLiquidity(['0xAAA', '0xbbb'], fetcher)
     expect(urls).toEqual(['https://api.geckoterminal.com/api/v2/networks/base/pools/multi/0xaaa,0xbbb'])
-    expect(map?.size).toBe(2)
+    expect(map).toMatchObject({ ok: true })
+    expect(map.ok && map.pools.size).toBe(2)
   })
 
-  it('returns null on an HTTP error or a network failure', async () => {
-    expect(await fetchLiquidity(['0xaaa'], async () => new Response('slow down', { status: 429 }))).toBeNull()
-    expect(await fetchLiquidity(['0xaaa'], async () => { throw new Error('offline') })).toBeNull()
-    expect(await fetchLiquidity(['0xaaa'], async () => new Response('<html>'))).toBeNull()
+  it('returns the reason on an HTTP error, a network failure or a non-JSON answer', async () => {
+    expect(await fetchLiquidity(['0xaaa'], async () => new Response('slow down', { status: 429 }))).toEqual({ ok: false, error: 'GeckoTerminal HTTP 429' })
+    expect(await fetchLiquidity(['0xaaa'], async () => { throw new TypeError('offline') })).toEqual({ ok: false, error: 'GeckoTerminal unreachable: TypeError' })
+    expect(await fetchLiquidity(['0xaaa'], async () => new Response('<html>'))).toEqual({ ok: false, error: 'GeckoTerminal returned non-JSON' })
   })
 })

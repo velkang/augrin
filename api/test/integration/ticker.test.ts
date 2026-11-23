@@ -38,6 +38,7 @@ interface TickerBody {
     symbol: string
     callLog: string
     sinceTs: number
+    market: { open: boolean; phase: string }
     row: { status: string; gap: number | null } | null
     history: { t: number; pool: number | null; feed: number | null }[]
     onchain: { gap: number; twapPrice: number } | null
@@ -84,6 +85,7 @@ describe('GET /api/tickers/:ticker', () => {
     expect(body.data.history[0].t).toBe(FRIDAY_OPEN_S)
     expect(body.data.history[0].pool).toBeCloseTo(100 / 49, 6)
     expect(body.data.row?.status).toBe('ok')
+    expect(body.data.market).toMatchObject({ open: false, phase: 'weekend' })
     expect(body.data.onchain).toMatchObject({ gap: 0.01, twapPrice: 101 })
   })
 

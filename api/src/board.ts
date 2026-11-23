@@ -17,17 +17,27 @@ export interface BoardRow extends TickerGap {
 
 export interface Board extends Omit<LatestGaps, 'gaps'> {
   readonly liquiditySource: 'geckoterminal' | 'unavailable'
+  /** Why liquidity is unavailable (e.g. "GeckoTerminal HTTP 403"); null when it loaded. */
+  readonly liquidityError: string | null
   readonly rows: readonly BoardRow[]
 }
 
 
-/** Liquidity for all pools, from the edge cache (5 min) or one GeckoTerminal call. */
-export async function cachedLiquidity(nowMs: number): Promise<LiquidityMap | null> {
+interface CachedLiquidity {
+  readonly pools: LiquidityMap | null
+  readonly error: string | null
+}
+
+/** Liquidity for all pools, from the edge cache (5 min) or one GeckoTerminal call. Failures are not cached. */
+export async function cachedLiquidity(nowMs: number): Promise<CachedLiquidity> {
+  const failures: string[] = []
   const entries = await cached(`liquidity:${bucketOf(nowMs, LIQUIDITY_CACHE_SECONDS)}`, LIQUIDITY_CACHE_SECONDS, async () => {
-    const map = await fetchLiquidity(TICKERS.map((t) => t.pool))
-    return map ? [...map.entries()] : null
+    const result = await fetchLiquidity(TICKERS.map((t) => t.pool))
+    if (result.ok) return [...result.pools.entries()]
+    failures.push(result.error)
+    return null
   })
-  return entries ? new Map(entries) : null
+  return entries ? { pools: new Map(entries), error: null } : { pools: null, error: failures[0] ?? 'unavailable' }
 }
 
 /** ok rows by |gap| (largest first), then paused / no-data rows by ticker. */
@@ -47,7 +57,7 @@ const rowOf = (gap: TickerGap, liquidity: Liquidity | undefined, spark: readonly
 })
 
 export async function buildBoard(db: D1Database, nowMs: number): Promise<Board> {
-  const liquidity = await cachedLiquidity(nowMs)
+  const { pools: liquidity, error: liquidityError } = await cachedLiquidity(nowMs)
   const [latest, sparks] = await Promise.all([
     readLatestGaps(db, nowMs, liquidity),
     readSparklines(db, bucketOf(nowMs - SPARK_HOURS * 3_600_000, SPARK_BUCKET_SECONDS), SPARK_BUCKET_SECONDS),
@@ -58,6 +68,7 @@ export async function buildBoard(db: D1Database, nowMs: number): Promise<Board> 
     minuteTs: latest.minuteTs,
     snapshotAgeMinutes: latest.snapshotAgeMinutes,
     liquiditySource: liquidity ? 'geckoterminal' : 'unavailable',
+    liquidityError,
     rows: [...rows].sort(rank),
   }
 }

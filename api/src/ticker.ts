@@ -2,6 +2,7 @@ import { CALL_LOG, rpcUrlsOf } from '@augrin/chain'
 import type { Address } from 'viem'
 import { HISTORY_BUCKET_SECONDS, ONCHAIN_GAP_CACHE_SECONDS } from './config'
 import { buildBoard, type BoardRow } from './board'
+import type { MarketStatus } from './calendar'
 import { bucketOf, cached } from './edge-cache'
 import { readTickerHistory, type HistoryPoint } from './history'
 import { decodeGapInfo, encodeGapInfoCall, type OnchainGap } from './onchain-gap'
@@ -13,6 +14,7 @@ export interface TickerPage {
   readonly symbol: string
   readonly callLog: Address
   readonly sinceTs: number
+  readonly market: MarketStatus
   readonly row: BoardRow | null
   readonly history: readonly HistoryPoint[]
   /** CallLog.gapInfo(ticker) from Base (30-min TWAP vs feed); null when the read fails. */
@@ -50,6 +52,7 @@ export async function buildTickerPage(env: Env, rawTicker: string, nowMs: number
     symbol: config.symbol,
     callLog: CALL_LOG,
     sinceTs,
+    market: board.market,
     row: board.rows.find((r) => r.ticker === config.ticker) ?? null,
     history,
     onchain,
