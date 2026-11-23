@@ -9,6 +9,10 @@ export const MULTICALL3: Address = '0xcA11bde05977b3631167028862bE2a173976CA11'
 /** Coinbase Onchain Registry: getOracleParams(token) → (multiplier 1e18, paused). ABI read from bytecode selectors. */
 export const ONCHAIN_REGISTRY: Address = '0x3f3E8cf41cdd3b1D118c16471aB0113DfDDd5CaD'
 
+/** Augrin CallLog on Base: append-only markets, calls anyone can settle. Deployed 2026-11-23 (tx 0x51f2b2ca…2ec9). */
+export const CALL_LOG: Address = '0x64119CE44E3D806a361738107CF9d92783A9bff2'
+export const CALL_LOG_DEPLOY_BLOCK = 61_212_128
+
 export const USDC: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
 export const USDC_DECIMALS = 6
 export const STOCK_DECIMALS = 8
