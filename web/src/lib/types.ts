@@ -1,0 +1,69 @@
+/** Shapes returned by augrin-api (/api/board, /api/tickers/:ticker). */
+
+export type Market =
+  | { readonly open: true; readonly phase: 'open'; readonly sessionOpenMs: number; readonly closesAtMs: number }
+  | {
+      readonly open: false
+      readonly phase: 'pre-open' | 'after-close' | 'weekend' | 'holiday'
+      readonly sessionOpenMs: number
+      readonly lastCloseMs: number
+      readonly nextOpenMs: number
+      readonly closedHours: number
+      readonly longWeekend: boolean
+    }
+
+export interface BoardRow {
+  readonly ticker: string
+  readonly symbol: string
+  readonly status: 'ok' | 'paused' | 'no-data'
+  readonly gap: number | null
+  readonly gapBps: number | null
+  readonly direction: 'up' | 'down' | 'flat' | null
+  readonly headline: boolean
+  readonly liquidity: 'ok' | 'thin' | 'unknown'
+  readonly oracleLabel: string
+  readonly staleBeforeClose: boolean
+  readonly note: string | null
+  readonly poolPrice: number | null
+  readonly feedPrice: number | null
+  readonly multiplier: number | null
+  readonly volume24hUsd: number | null
+  readonly depthUsd: number | null
+  readonly spark: readonly number[]
+}
+
+export interface Board {
+  readonly market: Market
+  readonly minuteTs: number | null
+  readonly snapshotAgeMinutes: number | null
+  /** Share of the last 24 h covered by recorded swap logs (volume counts from 90%). */
+  readonly volumeCoverage: number
+  readonly rows: readonly BoardRow[]
+}
+
+export interface HistoryPoint {
+  readonly t: number
+  readonly pool: number | null
+  readonly feed: number | null
+}
+
+export interface OnchainGap {
+  readonly twapPrice: number
+  readonly feedPrice: number
+  readonly feedUpdatedAt: number
+  readonly multiplier: number
+  readonly paused: boolean
+  readonly gap: number
+}
+
+export interface TickerPage {
+  readonly ticker: string
+  readonly symbol: string
+  readonly callLog: string
+  readonly sinceTs: number
+  readonly market: Market
+  readonly volumeCoverage: number
+  readonly row: BoardRow | null
+  readonly history: readonly HistoryPoint[]
+  readonly onchain: OnchainGap | null
+}

@@ -15,6 +15,7 @@ export interface TickerPage {
   readonly callLog: Address
   readonly sinceTs: number
   readonly market: MarketStatus
+  readonly volumeCoverage: number
   readonly row: BoardRow | null
   readonly history: readonly HistoryPoint[]
   /** CallLog.gapInfo(ticker) from Base (30-min TWAP vs feed); null when the read fails. */
@@ -53,6 +54,7 @@ export async function buildTickerPage(env: Env, rawTicker: string, nowMs: number
     callLog: CALL_LOG,
     sinceTs,
     market: board.market,
+    volumeCoverage: board.volumeCoverage,
     row: board.rows.find((r) => r.ticker === config.ticker) ?? null,
     history,
     onchain,

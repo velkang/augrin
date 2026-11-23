@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest'
+import { parseRoute, tickerHref } from '../src/lib/route'
+
+describe('parseRoute', () => {
+  it('maps paths to pages', () => {
+    expect(parseRoute('/')).toEqual({ page: 'board' })
+    expect(parseRoute('/t/nvda')).toEqual({ page: 'ticker', ticker: 'NVDA' })
+    expect(parseRoute('/t/GOOGL/')).toEqual({ page: 'ticker', ticker: 'GOOGL' })
+    expect(parseRoute('/t/')).toEqual({ page: 'not-found' })
+    expect(parseRoute('/t/bad$')).toEqual({ page: 'not-found' })
+    expect(parseRoute('/elsewhere')).toEqual({ page: 'not-found' })
+  })
+  it('builds ticker links', () => {
+    expect(tickerHref('NVDA')).toBe('/t/NVDA')
+  })
+})
