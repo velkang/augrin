@@ -29,6 +29,16 @@ interface ICallLog {
         uint8 feedDecimals;
     }
 
+    /// @dev Constructor input. Coinbase stock tokens (B20) are native to the Base node, so their decimals are
+    /// passed in rather than read: local EVMs (forge, anvil) can't execute them.
+    struct MarketInput {
+        string ticker;
+        address token;
+        uint8 stockDecimals;
+        address pool;
+        address feed;
+    }
+
     struct Call {
         address author;
         uint40 committedAt;

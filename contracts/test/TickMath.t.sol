@@ -23,7 +23,8 @@ contract TickMathTest is Test {
     function test_rangeEnds() public pure {
         assertEq(TickMath.sqrtPriceAtTick(TickMath.MIN_TICK), 4_295_128_739);
         assertEq(
-            TickMath.sqrtPriceAtTick(TickMath.MAX_TICK), 1_461_446_703_485_210_103_287_273_052_203_988_822_378_723_970_342
+            TickMath.sqrtPriceAtTick(TickMath.MAX_TICK),
+            1_461_446_703_485_210_103_287_273_052_203_988_822_378_723_970_342
         );
     }
 

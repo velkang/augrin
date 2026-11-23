@@ -9,7 +9,11 @@ contract GapMathHarness {
         return GapMath.feedToE18(answer, decimals);
     }
 
-    function averageTick(int56 startCumulative, int56 endCumulative, uint32 window) external pure returns (int24) {
+    function averageTick(int56 startCumulative, int56 endCumulative, uint32 window)
+        external
+        pure
+        returns (int24)
+    {
         return GapMath.averageTick(startCumulative, endCumulative, window);
     }
 }

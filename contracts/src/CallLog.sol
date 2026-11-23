@@ -31,21 +31,12 @@ contract CallLog is ICallLog {
     mapping(bytes32 => uint256) internal _idPlusOne;
     Call[] internal _calls;
 
-    constructor(
-        IOnchainRegistry registry_,
-        string[] memory tickers,
-        address[] memory tokens,
-        address[] memory pools,
-        address[] memory feeds
-    ) {
+    constructor(IOnchainRegistry registry_, MarketInput[] memory inputs) {
         if (address(registry_) == address(0)) revert ZeroRegistry();
-        uint256 n = tickers.length;
-        if (n == 0 || n > type(uint8).max || tokens.length != n || pools.length != n || feeds.length != n) {
-            revert LengthMismatch();
-        }
+        if (inputs.length == 0 || inputs.length > type(uint8).max) revert LengthMismatch();
         registry = registry_;
-        for (uint256 i = 0; i < n; i++) {
-            _addMarket(i, tickers[i], tokens[i], pools[i], feeds[i]);
+        for (uint256 i = 0; i < inputs.length; i++) {
+            _addMarket(i, inputs[i]);
         }
     }
 
@@ -128,20 +119,29 @@ contract CallLog is ICallLog {
 
     // ---------- internals ----------
 
-    function _addMarket(uint256 index, string memory ticker, address token, address pool, address feed) private {
-        bytes32 key = keccak256(bytes(ticker));
-        if (bytes(ticker).length == 0 || _idPlusOne[key] != 0) revert BadMarket(index);
-        address token0 = ISlipstreamPool(pool).token0();
-        address token1 = ISlipstreamPool(pool).token1();
-        if (token != token0 && token != token1) revert BadMarket(index);
-        bool stockIsToken0 = token == token0;
-        uint8 stockDecimals = IERC20Decimals(token).decimals();
+    function _addMarket(uint256 index, MarketInput memory input) private {
+        bytes32 key = keccak256(bytes(input.ticker));
+        if (bytes(input.ticker).length == 0 || _idPlusOne[key] != 0) revert BadMarket(index);
+        address token0 = ISlipstreamPool(input.pool).token0();
+        address token1 = ISlipstreamPool(input.pool).token1();
+        if (input.token != token0 && input.token != token1) revert BadMarket(index);
+        bool stockIsToken0 = input.token == token0;
         uint8 quoteDecimals = IERC20Decimals(stockIsToken0 ? token1 : token0).decimals();
-        uint8 feedDecimals = IAggregatorV3(feed).decimals();
-        if (stockDecimals > 18 || quoteDecimals > 18 || feedDecimals > 18) revert BadMarket(index);
+        uint8 feedDecimals = IAggregatorV3(input.feed).decimals();
+        if (input.stockDecimals > 18 || quoteDecimals > 18 || feedDecimals > 18) revert BadMarket(index);
         _idPlusOne[key] = index + 1;
-        _tickers.push(ticker);
-        _markets.push(Market(token, pool, feed, stockIsToken0, stockDecimals, quoteDecimals, feedDecimals));
+        _tickers.push(input.ticker);
+        _markets.push(
+            Market(
+                input.token,
+                input.pool,
+                input.feed,
+                stockIsToken0,
+                input.stockDecimals,
+                quoteDecimals,
+                feedDecimals
+            )
+        );
     }
 
     function _gapInfo(Market memory m) private view returns (GapInfo memory info) {
@@ -159,7 +159,9 @@ contract CallLog is ICallLog {
         secondsAgos[0] = TWAP_WINDOW;
         (int56[] memory cumulatives,) = ISlipstreamPool(m.pool).observe(secondsAgos);
         int24 tick = GapMath.averageTick(cumulatives[0], cumulatives[1], TWAP_WINDOW);
-        return GapMath.stockPriceE18(TickMath.sqrtPriceAtTick(tick), m.stockIsToken0, m.stockDecimals, m.quoteDecimals);
+        return GapMath.stockPriceE18(
+            TickMath.sqrtPriceAtTick(tick), m.stockIsToken0, m.stockDecimals, m.quoteDecimals
+        );
     }
 
     function _commit(string calldata ticker, Direction direction, bytes32 reasonHash, uint40 resolveAfter)
@@ -175,12 +177,21 @@ contract CallLog is ICallLog {
         if (resolveAfter <= block.timestamp || resolveAfter > block.timestamp + MAX_RESOLVE_DELAY) {
             revert BadResolveAfter(resolveAfter);
         }
-        int128 refPrice = (info.feedPrice / 10 ** (18 - uint256(_markets[id].feedDecimals))).toInt256().toInt128();
+        int128 refPrice =
+            (info.feedPrice / 10 ** (18 - uint256(_markets[id].feedDecimals))).toInt256().toInt128();
         int128 gapAtCommit = info.gap.toInt128();
         callId = _calls.length;
         _calls.push(_newCall(id, direction, reasonHash, resolveAfter, info, refPrice, gapAtCommit));
         emit CallCommitted(
-            callId, msg.sender, id, direction, info.feedRoundId, refPrice, gapAtCommit, resolveAfter, reasonHash
+            callId,
+            msg.sender,
+            id,
+            direction,
+            info.feedRoundId,
+            refPrice,
+            gapAtCommit,
+            resolveAfter,
+            reasonHash
         );
     }
 
@@ -212,7 +223,8 @@ contract CallLog is ICallLog {
         Market memory m = _markets[c.marketId];
         (, bool paused) = registry.getOracleParams(m.token);
         if (paused) revert OraclePaused(m.token);
-        (int256 answer, uint256 updatedAt) = _firstRoundAtOrAfter(IAggregatorV3(m.feed), roundId, c.resolveAfter);
+        (int256 answer, uint256 updatedAt) =
+            _firstRoundAtOrAfter(IAggregatorV3(m.feed), roundId, c.resolveAfter);
         if (answer <= 0) revert BadAnswer(answer);
         int128 price = answer.toInt128();
         outcome = _outcome(c.direction, price, c.refPrice);

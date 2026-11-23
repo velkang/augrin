@@ -24,7 +24,11 @@ contract CallLogTest is Test {
         bytes32 reasonHash
     );
     event CallResolved(
-        uint256 indexed callId, address indexed resolver, uint80 roundId, int128 price, ICallLog.Outcome outcome
+        uint256 indexed callId,
+        address indexed resolver,
+        uint80 roundId,
+        int128 price,
+        ICallLog.Outcome outcome
     );
 
     /// Fri 20 Nov 2026 23:42:40 UTC: the feed's last update before the weekend.
@@ -64,7 +68,12 @@ contract CallLogTest is Test {
         aaplFeed.push(FRIDAY_PRICE, FRIDAY);
         registry.set(address(nvda), 1e18, false);
         registry.set(address(aapl), 8e18, false);
-        callLog = _deploy(_tickers("NVDA", "AAPL"), _addrs(address(nvda), address(aapl)), _addrs(address(nvdaPool), address(aaplPool)), _addrs(address(nvdaFeed), address(aaplFeed)));
+        callLog = _deploy(
+            _tickers("NVDA", "AAPL"),
+            _addrs(address(nvda), address(aapl)),
+            _addrs(address(nvdaPool), address(aaplPool)),
+            _addrs(address(nvdaFeed), address(aaplFeed))
+        );
         vm.warp(SUNDAY);
     }
 
@@ -88,9 +97,11 @@ contract CallLogTest is Test {
         assertEq(address(callLog.registry()), address(registry));
     }
 
-    function test_constructorRejectsLengthMismatch() public {
-        vm.expectRevert(ICallLog.LengthMismatch.selector);
-        _deploy(_tickers("NVDA", "AAPL"), _addrs(address(nvda)), _addrs(address(nvdaPool)), _addrs(address(nvdaFeed)));
+    function test_constructorRejectsTooManyStockDecimals() public {
+        ICallLog.MarketInput[] memory inputs = new ICallLog.MarketInput[](1);
+        inputs[0] = ICallLog.MarketInput("NVDA", address(nvda), 19, address(nvdaPool), address(nvdaFeed));
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.BadMarket.selector, 0));
+        new CallLog(registry, inputs);
     }
 
     function test_constructorRejectsPoolWithoutToken() public {
@@ -126,7 +137,7 @@ contract CallLogTest is Test {
 
     function test_constructorRejectsZeroRegistry() public {
         vm.expectRevert(ICallLog.ZeroRegistry.selector);
-        new CallLog(MockRegistry(address(0)), _tickers("NVDA"), _addrs(address(nvda)), _addrs(address(nvdaPool)), _addrs(address(nvdaFeed)));
+        new CallLog(MockRegistry(address(0)), new ICallLog.MarketInput[](1));
     }
 
     function test_unknownTicker() public {
@@ -190,7 +201,17 @@ contract CallLogTest is Test {
     function test_commitRecordsCall() public {
         int256 gapNow = callLog.gap("NVDA");
         vm.expectEmit(address(callLog));
-        emit CallCommitted(0, alice, 0, ICallLog.Direction.Up, (uint80(1) << 64) | 1, int128(FRIDAY_PRICE), int128(gapNow), MONDAY_OPEN, REASON);
+        emit CallCommitted(
+            0,
+            alice,
+            0,
+            ICallLog.Direction.Up,
+            (uint80(1) << 64) | 1,
+            int128(FRIDAY_PRICE),
+            int128(gapNow),
+            MONDAY_OPEN,
+            REASON
+        );
         vm.prank(alice);
         uint256 id = callLog.commitCall("NVDA", ICallLog.Direction.Up, REASON, MONDAY_OPEN);
 
@@ -416,11 +437,17 @@ contract CallLogTest is Test {
         vm.warp(MONDAY_OPEN + 60);
     }
 
-    function _deploy(string[] memory tickers, address[] memory tokens, address[] memory pools, address[] memory feeds)
-        internal
-        returns (CallLog)
-    {
-        return new CallLog(registry, tickers, tokens, pools, feeds);
+    function _deploy(
+        string[] memory tickers,
+        address[] memory tokens,
+        address[] memory pools,
+        address[] memory feeds
+    ) internal returns (CallLog) {
+        ICallLog.MarketInput[] memory inputs = new ICallLog.MarketInput[](tickers.length);
+        for (uint256 i = 0; i < tickers.length; i++) {
+            inputs[i] = ICallLog.MarketInput(tickers[i], tokens[i], 8, pools[i], feeds[i]);
+        }
+        return new CallLog(registry, inputs);
     }
 
     function _tickers(string memory a) internal pure returns (string[] memory out) {

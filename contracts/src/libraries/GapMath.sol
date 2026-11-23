@@ -44,7 +44,11 @@ library GapMath {
     }
 
     /// @notice Time-weighted average tick, rounded toward negative infinity (as Uniswap's OracleLibrary).
-    function averageTick(int56 startCumulative, int56 endCumulative, uint32 window) internal pure returns (int24) {
+    function averageTick(int56 startCumulative, int56 endCumulative, uint32 window)
+        internal
+        pure
+        returns (int24)
+    {
         int56 delta = endCumulative - startCumulative;
         int56 tick = delta / int56(uint56(window));
         if (delta < 0 && delta % int56(uint56(window)) != 0) tick--;
