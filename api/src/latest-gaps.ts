@@ -2,6 +2,8 @@ import { computeGap, type GapResult } from './gap'
 import { marketStatus, type MarketStatus } from './calendar'
 import { readLatestSnapshots } from './snapshots'
 import { MAX_SNAPSHOT_AGE_MINUTES } from './config'
+import { poolOfTicker } from './tickers'
+import type { LiquidityMap } from './liquidity'
 
 interface SnapshotDbRow {
   readonly minute_ts: number
@@ -27,13 +29,13 @@ export interface LatestGaps {
   readonly gaps: readonly TickerGap[]
 }
 
-function gapOf(row: SnapshotDbRow, nowMs: number, market: MarketStatus, staleNote: string | null): TickerGap {
+function gapOf(row: SnapshotDbRow, nowMs: number, market: MarketStatus, staleNote: string | null, liquidity: LiquidityMap | null): TickerGap {
   const result = computeGap({
     poolPrice: staleNote ? null : row.pool_price,
     feedPrice: row.cl_price,
     feedUpdatedAt: row.cl_updated_at,
     paused: staleNote || row.paused === null ? null : row.paused === 1,
-    liquidity: null,
+    liquidity: liquidity?.get(poolOfTicker(row.ticker)) ?? null,
     nowMs,
     market,
   })
@@ -41,12 +43,12 @@ function gapOf(row: SnapshotDbRow, nowMs: number, market: MarketStatus, staleNot
   return { ...withNote, ticker: row.ticker, poolPrice: row.pool_price, feedPrice: row.cl_price, multiplier: row.multiplier }
 }
 
-/** Gap per ticker from the latest recorded minute; no-data if that minute is stale. Liquidity is unknown until Day 3. */
-export async function readLatestGaps(db: D1Database, nowMs: number): Promise<LatestGaps> {
+/** Gap per ticker from the latest recorded minute; no-data if that minute is stale. Without liquidity it is "unknown". */
+export async function readLatestGaps(db: D1Database, nowMs: number, liquidity: LiquidityMap | null = null): Promise<LatestGaps> {
   const market = marketStatus(nowMs)
   const rows = (await readLatestSnapshots(db)) as unknown as readonly SnapshotDbRow[]
   const minuteTs = rows[0]?.minute_ts ?? null
   const ageMinutes = minuteTs === null ? null : Math.floor((nowMs / 1000 - minuteTs) / 60)
   const staleNote = ageMinutes !== null && ageMinutes > MAX_SNAPSHOT_AGE_MINUTES ? `last snapshot is ${ageMinutes} min old` : null
-  return { market, minuteTs, snapshotAgeMinutes: ageMinutes, gaps: rows.map((r) => gapOf(r, nowMs, market, staleNote)) }
+  return { market, minuteTs, snapshotAgeMinutes: ageMinutes, gaps: rows.map((r) => gapOf(r, nowMs, market, staleNote, liquidity)) }
 }

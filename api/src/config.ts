@@ -29,3 +29,17 @@ export const MIN_VOLUME_24H_USD = 500_000
 export const MIN_DEPTH_USD = 200_000
 /** An oracle update more than this long before the last close is labelled stale. */
 export const STALE_BEFORE_CLOSE_HOURS = 1
+
+/** Board and ticker page (Day 3). */
+export const GECKO_POOLS_URL = 'https://api.geckoterminal.com/api/v2/networks/base/pools/multi/'
+export const GECKO_TIMEOUT_MS = 5_000
+/** GeckoTerminal's free API allows ~30 calls/min; liquidity barely moves, so one call per 5 minutes. */
+export const LIQUIDITY_CACHE_SECONDS = 300
+export const BOARD_CACHE_SECONDS = 30
+export const ONCHAIN_GAP_CACHE_SECONDS = 60
+export const SPARK_HOURS = 48
+export const SPARK_BUCKET_SECONDS = 15 * 60
+export const HISTORY_BUCKET_SECONDS = 5 * 60
+export const HISTORY_MAX_HOURS = 168
+/** Edge cache keys live under this made-up origin; it is never fetched. */
+export const CACHE_ORIGIN = 'https://cache.augrin.internal'

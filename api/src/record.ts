@@ -1,9 +1,9 @@
 import { MULTICALL3, TICKERS } from '@augrin/chain'
 import { decodeSnapshot, encodeSnapshotCall } from '@augrin/chain'
-import { ethCall, type Fetcher } from '@augrin/chain'
+import type { Fetcher } from '@augrin/chain'
+import { callFirstAvailable, errorMessage } from './rpc-first'
 import { buildSnapshotRows, minuteOf } from './snapshot-rows'
 import { insertSnapshots } from './snapshots'
-import type { Hex } from 'viem'
 
 export interface RecordInput {
   readonly db: D1Database
@@ -21,27 +21,11 @@ export interface RecordResult {
 
 const CALL_DATA = encodeSnapshotCall(TICKERS)
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
-/** Errors are labelled rpc1, rpc2… so a keyed URL never reaches logs. */
-async function readFirstAvailable(rpcUrls: readonly string[], fetcher: Fetcher | undefined): Promise<Hex> {
-  if (rpcUrls.length === 0) throw new Error('no RPC URL configured')
-  const errors: string[] = []
-  for (const [i, url] of rpcUrls.entries()) {
-    try {
-      return await ethCall({ url, to: MULTICALL3, data: CALL_DATA, fetcher })
-    } catch (error) {
-      errors.push(`rpc${i + 1} ${message(error)}`)
-    }
-  }
-  throw new Error(errors.join('; '))
-}
-
 /** The every-minute job: one multicall (10 pools, 10 feeds, the registry) → one D1 batch. */
 export async function recordSnapshot({ db, rpcUrls, scheduledTime, fetcher }: RecordInput): Promise<RecordResult> {
   const minuteTs = minuteOf(scheduledTime)
-  const raw = await readFirstAvailable(rpcUrls, fetcher).catch((error: unknown) => {
-    throw new Error(`snapshot read failed: ${message(error)}`)
+  const raw = await callFirstAvailable({ rpcUrls, to: MULTICALL3, data: CALL_DATA, fetcher }).catch((error: unknown) => {
+    throw new Error(`snapshot read failed: ${errorMessage(error)}`)
   })
   const snapshot = decodeSnapshot(TICKERS, raw)
   const rows = buildSnapshotRows(TICKERS, snapshot, minuteTs)

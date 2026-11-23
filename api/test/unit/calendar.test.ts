@@ -9,6 +9,7 @@ describe('marketStatus', () => {
     expect(s).toEqual({
       open: false,
       phase: 'weekend',
+      sessionOpenMs: utc(2026, 11, 20, 14, 30),
       lastCloseMs: utc(2026, 11, 20, 21),
       nextOpenMs: utc(2026, 11, 23, 14, 30),
       closedHours: 65.5,
@@ -18,11 +19,11 @@ describe('marketStatus', () => {
 
   it('Monday before the open is pre-open', () => {
     const s = marketStatus(utc(2026, 11, 23, 13))
-    expect(s).toMatchObject({ open: false, phase: 'pre-open', lastCloseMs: utc(2026, 11, 20, 21), nextOpenMs: utc(2026, 11, 23, 14, 30) })
+    expect(s).toMatchObject({ open: false, phase: 'pre-open', sessionOpenMs: utc(2026, 11, 20, 14, 30), lastCloseMs: utc(2026, 11, 20, 21), nextOpenMs: utc(2026, 11, 23, 14, 30) })
   })
 
   it('during the session it is open, with the close time', () => {
-    expect(marketStatus(utc(2026, 11, 23, 15))).toEqual({ open: true, phase: 'open', closesAtMs: utc(2026, 11, 23, 21) })
+    expect(marketStatus(utc(2026, 11, 23, 15))).toEqual({ open: true, phase: 'open', sessionOpenMs: utc(2026, 11, 23, 14, 30), closesAtMs: utc(2026, 11, 23, 21) })
   })
 
   it('after the close on a weekday is after-close', () => {
@@ -34,7 +35,7 @@ describe('marketStatus', () => {
   })
 
   it('the Friday after Thanksgiving closes early at 13:00 ET', () => {
-    expect(marketStatus(utc(2026, 11, 27, 17))).toEqual({ open: true, phase: 'open', closesAtMs: utc(2026, 11, 27, 18) })
+    expect(marketStatus(utc(2026, 11, 27, 17))).toEqual({ open: true, phase: 'open', sessionOpenMs: utc(2026, 11, 27, 14, 30), closesAtMs: utc(2026, 11, 27, 18) })
     expect(marketStatus(utc(2026, 11, 27, 18, 30))).toMatchObject({ open: false, phase: 'after-close', lastCloseMs: utc(2026, 11, 27, 18), nextOpenMs: utc(2026, 11, 30, 14, 30) })
   })
 

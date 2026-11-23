@@ -4,10 +4,12 @@ import {
 } from './config'
 
 export type MarketStatus =
-  | { readonly open: true; readonly phase: 'open'; readonly closesAtMs: number }
+  | { readonly open: true; readonly phase: 'open'; readonly sessionOpenMs: number; readonly closesAtMs: number }
   | {
       readonly open: false
       readonly phase: 'pre-open' | 'after-close' | 'weekend' | 'holiday'
+      /** Open of the most recent session (the one that ended at lastCloseMs). */
+      readonly sessionOpenMs: number
       readonly lastCloseMs: number
       readonly nextOpenMs: number
       readonly closedHours: number
@@ -70,14 +72,16 @@ export function marketStatus(nowMs: number): MarketStatus {
   }
   const today = sessionOn(nowMs)
   if (today && nowMs >= today.openMs && nowMs < today.closeMs) {
-    return { open: true, phase: 'open', closesAtMs: today.closeMs }
+    return { open: true, phase: 'open', sessionOpenMs: today.openMs, closesAtMs: today.closeMs }
   }
-  const lastCloseMs = findSession(nowMs, -1, (s) => s.closeMs <= nowMs).closeMs
+  const lastSession = findSession(nowMs, -1, (s) => s.closeMs <= nowMs)
+  const lastCloseMs = lastSession.closeMs
   const nextOpenMs = findSession(nowMs, 1, (s) => s.openMs > nowMs).openMs
   const closedHours = (nextOpenMs - lastCloseMs) / HOUR_MS
   return {
     open: false,
     phase: closedPhase(nowMs, today, etParts(nowMs)),
+    sessionOpenMs: lastSession.openMs,
     lastCloseMs,
     nextOpenMs,
     closedHours,
