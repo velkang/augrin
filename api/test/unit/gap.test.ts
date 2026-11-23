@@ -9,7 +9,7 @@ const base: GapInput = {
   feedPrice: 129.82,
   feedUpdatedAt: utc(2026, 11, 20, 20, 59) / 1000,
   paused: false,
-  liquidity: { volume24hUsd: 16_000_000, depthUsd: 1_300_000 },
+  liquidity: { depthUsd: 1_300_000 },
   nowMs: NOW,
   market: marketStatus(NOW),
 }
@@ -39,7 +39,9 @@ describe('computeGap', () => {
   it('makes a headline only when |gap| ≥ 1%, liquidity is ok and the market is closed', () => {
     expect(computeGap(base).headline).toBe(true)
     expect(computeGap({ ...base, poolPrice: 130.5 }).headline).toBe(false)
-    expect(computeGap({ ...base, liquidity: { volume24hUsd: 100_000, depthUsd: 1_300_000 } })).toMatchObject({ headline: false, liquidity: 'thin' })
+    // Depth only (volume dropped on Day 3): a pool under $200K is thin.
+    expect(computeGap({ ...base, liquidity: { depthUsd: 199_999 } })).toMatchObject({ headline: false, liquidity: 'thin' })
+    expect(computeGap({ ...base, liquidity: { depthUsd: 200_000 } })).toMatchObject({ headline: true, liquidity: 'ok' })
     expect(computeGap({ ...base, liquidity: null })).toMatchObject({ headline: false, liquidity: 'unknown' })
     const open = utc(2026, 11, 23, 15)
     expect(computeGap({ ...base, nowMs: open, market: marketStatus(open) }).headline).toBe(false)

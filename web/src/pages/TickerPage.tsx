@@ -21,19 +21,13 @@ interface FactsProps {
   readonly onchain: OnchainGap | null
   readonly callLog: string
   readonly ticker: string
-  readonly volumeCoverage: number
 }
 
-function Facts({ row, onchain, callLog, ticker, volumeCoverage }: FactsProps) {
-  const volume = row.volume24hUsd === null ? `Building · ${Math.round(volumeCoverage * 100)}% of the day` : formatUsdCompact(row.volume24hUsd)
+function Facts({ row, onchain, callLog, ticker }: FactsProps) {
   return (
     <dl className="facts">
       <div>
-        <dt>24 h volume</dt>
-        <dd className="num">{volume}</dd>
-      </div>
-      <div>
-        <dt>Pool liquidity</dt>
+        <dt>Pool depth</dt>
         <dd className="num">{formatUsdCompact(row.depthUsd)}</dd>
       </div>
       <div>
@@ -78,7 +72,7 @@ export function TickerPage({ ticker }: { readonly ticker: string }) {
             <MarketBanner market={data.market} />
           </header>
           <PriceChart history={data.history} tone={formatGap(row?.gap ?? null).tone} />
-          {row && <Facts row={row} onchain={data.onchain} callLog={data.callLog} ticker={data.ticker} volumeCoverage={data.volumeCoverage} />}
+          {row && <Facts row={row} onchain={data.onchain} callLog={data.callLog} ticker={data.ticker} />}
           {error && <p className="error" role="alert">Showing the last prices we have. {error}</p>}
         </article>
       )}

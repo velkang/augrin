@@ -27,7 +27,6 @@ export interface BoardRow {
   readonly poolPrice: number | null
   readonly feedPrice: number | null
   readonly multiplier: number | null
-  readonly volume24hUsd: number | null
   readonly depthUsd: number | null
   readonly spark: readonly number[]
 }
@@ -36,8 +35,6 @@ export interface Board {
   readonly market: Market
   readonly minuteTs: number | null
   readonly snapshotAgeMinutes: number | null
-  /** Share of the last 24 h covered by recorded swap logs (volume counts from 90%). */
-  readonly volumeCoverage: number
   readonly rows: readonly BoardRow[]
 }
 
@@ -62,7 +59,6 @@ export interface TickerPage {
   readonly callLog: string
   readonly sinceTs: number
   readonly market: Market
-  readonly volumeCoverage: number
   readonly row: BoardRow | null
   readonly history: readonly HistoryPoint[]
   readonly onchain: OnchainGap | null

@@ -1,9 +1,7 @@
 import { MULTICALL3, TICKERS } from '@augrin/chain'
 import { decodeSnapshot, encodeSnapshotCall } from '@augrin/chain'
-import { ethGetLogs, swapVolumes, SWAP_TOPIC, type Fetcher, type Snapshot } from '@augrin/chain'
-import { callFirstAvailable, errorMessage, firstAvailable } from './rpc-first'
-import { readPreviousBlock, swapWindow } from './swap-window'
-import type { SwapReading } from './snapshot-rows'
+import type { Fetcher } from '@augrin/chain'
+import { callFirstAvailable, errorMessage } from './rpc-first'
 import { buildSnapshotRows, minuteOf } from './snapshot-rows'
 import { insertSnapshots } from './snapshots'
 
@@ -19,27 +17,9 @@ export interface RecordResult {
   readonly minuteTs: number
   readonly inserted: number
   readonly failedTickers: readonly string[]
-  /** Why this minute's swap volume is missing (the snapshot is stored anyway); null when it was read. */
-  readonly volumeError: string | null
 }
 
 const CALL_DATA = encodeSnapshotCall(TICKERS)
-const POOLS = TICKERS.map((t) => t.pool)
-
-/** Swap volume since the previous minute's block. A failed read gives null (never fails the snapshot). */
-async function readSwaps(db: D1Database, rpcUrls: readonly string[], snapshot: Snapshot, minuteTs: number, fetcher: Fetcher | undefined): Promise<{ swaps: SwapReading | null; error: string | null }> {
-  const window = swapWindow(await readPreviousBlock(db, minuteTs), snapshot.blockNumber)
-  if (!window) return { swaps: { volumes: swapVolumes(TICKERS, []), blocks: 0 }, error: null }
-  try {
-    const logs = await firstAvailable(rpcUrls, (url) =>
-      ethGetLogs({ url, addresses: POOLS, topic0: SWAP_TOPIC, fromBlock: window.fromBlock, toBlock: window.toBlock, fetcher }),
-    )
-    return { swaps: { volumes: swapVolumes(TICKERS, logs), blocks: window.blocks }, error: null }
-  } catch (error) {
-    return { swaps: null, error: `swap logs: ${errorMessage(error)}` }
-  }
-}
-
 /** The every-minute job: one multicall (10 pools, 10 feeds, the registry) → one D1 batch. */
 export async function recordSnapshot({ db, rpcUrls, scheduledTime, fetcher }: RecordInput): Promise<RecordResult> {
   const minuteTs = minuteOf(scheduledTime)
@@ -47,9 +27,8 @@ export async function recordSnapshot({ db, rpcUrls, scheduledTime, fetcher }: Re
     throw new Error(`snapshot read failed: ${errorMessage(error)}`)
   })
   const snapshot = decodeSnapshot(TICKERS, raw)
-  const { swaps, error: volumeError } = await readSwaps(db, rpcUrls, snapshot, minuteTs, fetcher)
-  const rows = buildSnapshotRows(TICKERS, snapshot, minuteTs, swaps)
+  const rows = buildSnapshotRows(TICKERS, snapshot, minuteTs)
   const inserted = await insertSnapshots(db, rows)
   const failedTickers = snapshot.reads.filter((r) => !r.slot0 || !r.round || !r.oracle).map((r) => r.ticker)
-  return { minuteTs, inserted, failedTickers, volumeError }
+  return { minuteTs, inserted, failedTickers }
 }

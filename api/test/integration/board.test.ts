@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SwapVolume } from '@augrin/chain'
 import { env } from 'cloudflare:test'
 import worker from '../../src/index'
 import { insertSnapshots } from '../../src/snapshots'
-import { buildSnapshotRows, type SwapReading } from '../../src/snapshot-rows'
+import { buildSnapshotRows } from '../../src/snapshot-rows'
 import { decodeSnapshot, TICKERS } from '@augrin/chain'
 import { fullResults } from '@augrin/chain/testing'
 
@@ -17,7 +16,6 @@ interface BoardRow {
   status: string
   gap: number | null
   liquidity: string
-  volume24hUsd: number | null
   depthUsd: number | null
   headline: boolean
   spark: number[]
@@ -25,18 +23,11 @@ interface BoardRow {
 interface Board {
   market: { phase: string; nextOpenMs: number }
   minuteTs: number
-  volumeCoverage: number
   rows: BoardRow[]
 }
 
-/** A third of a day of blocks per call; TSLA (index 9) trades only $100K a day: thin. */
-const THIRD_OF_A_DAY: SwapReading = {
-  blocks: (86_400 * 5) / 3,
-  volumes: new Map<string, SwapVolume>(TICKERS.map((t, i) => [t.ticker, { volumeUsd: (i === 9 ? 100_000 : 5_000_000) / 3, count: 1 }])),
-}
-
-async function record(offsetMinutes: number, swaps: SwapReading | null = THIRD_OF_A_DAY) {
-  await insertSnapshots(env.DB, buildSnapshotRows(TICKERS, decodeSnapshot(TICKERS, fullResults()), MINUTE(offsetMinutes), swaps))
+async function record(offsetMinutes: number) {
+  await insertSnapshots(env.DB, buildSnapshotRows(TICKERS, decodeSnapshot(TICKERS, fullResults()), MINUTE(offsetMinutes)))
 }
 
 async function getBoard(): Promise<{ status: number; body: { success: boolean; data: Board } }> {
@@ -62,7 +53,6 @@ describe('GET /api/board', () => {
     const { status, body } = await getBoard()
     expect(status).toBe(200)
     expect(body.data.market.phase).toBe('weekend')
-    expect(body.data.volumeCoverage).toBeCloseTo(1, 6)
     const rows = body.data.rows
     expect(rows).toHaveLength(TICKERS.length)
     // Paused (META) and no-data rows go last; the rest by |gap|, largest first.
@@ -70,9 +60,8 @@ describe('GET /api/board', () => {
     const gaps = rows.filter((r) => r.status === 'ok').map((r) => Math.abs(r.gap ?? 0))
     expect(gaps).toEqual([...gaps].sort((a, b) => b - a))
     const tsla = rows.find((r) => r.ticker === 'TSLA')
-    // Depth from the snapshot: 500,000 USDC + 1,000 shares at $1.
-    expect(tsla).toMatchObject({ symbol: 'TSLAc', liquidity: 'thin', headline: false })
-    expect(tsla?.volume24hUsd).toBeCloseTo(100_000, 3)
+    // Depth from the snapshot: 500,000 USDC + 1,000 shares at $1, well over $200K.
+    expect(tsla).toMatchObject({ symbol: 'TSLAc', liquidity: 'ok', headline: true })
     expect(tsla?.depthUsd).toBeCloseTo(501_000, 0)
     const aapl = rows.find((r) => r.ticker === 'AAPL')
     expect(aapl).toMatchObject({ liquidity: 'ok', headline: true })
@@ -80,14 +69,12 @@ describe('GET /api/board', () => {
     expect(aapl?.spark).toEqual([100, 100, 100])
   })
 
-  it('leaves liquidity unknown until the swap logs cover 90% of the last day', async () => {
+  it('leaves liquidity unknown for rows recorded before depth was read', async () => {
     vi.setSystemTime(NOW_MS + 7 * 60_000)
-    await record(6)
-    await record(7, null)
+    await record(7)
+    await env.DB.exec('UPDATE snapshots SET depth_usd = NULL')
     const { body } = await getBoard()
-    expect(body.data.volumeCoverage).toBeCloseTo(1 / 3, 6)
     expect(body.data.rows.every((r) => r.liquidity === 'unknown' && !r.headline)).toBe(true)
-    expect(body.data.rows[0].depthUsd).toBeGreaterThan(0)
   })
 
   it('serves a repeat request in the same minute from the edge cache', async () => {

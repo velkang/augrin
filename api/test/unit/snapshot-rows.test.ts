@@ -35,9 +35,6 @@ describe('buildSnapshotRows', () => {
       quoteBalance: 500_000,
       stockBalance: 1_000,
       depthUsd: 600_000,
-      swapVolumeUsd: null,
-      swapCount: null,
-      swapBlocks: null,
     })
     expect(rows[1].poolPrice).toBe(25)
     expect(rows[3].paused).toBe(1)
@@ -50,7 +47,7 @@ describe('buildSnapshotRows', () => {
     expect(rows[0]).toMatchObject({
       ticker: TICKERS[0].ticker, sqrtPriceX96: null, tick: null, poolPrice: null,
       clRoundId: null, clAnswer: null, clPrice: null, clUpdatedAt: null, multiplierWad: null, multiplier: null, paused: null,
-      quoteBalance: null, stockBalance: null, depthUsd: null, swapVolumeUsd: null, swapCount: null, swapBlocks: null,
+      quoteBalance: null, stockBalance: null, depthUsd: null,
     })
   })
 

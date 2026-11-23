@@ -1,7 +1,8 @@
-import { CALL_THRESHOLD, FLAT_THRESHOLD, MIN_DEPTH_USD, MIN_VOLUME_24H_USD, STALE_BEFORE_CLOSE_HOURS } from './config'
+import { CALL_THRESHOLD, FLAT_THRESHOLD, MIN_DEPTH_USD, STALE_BEFORE_CLOSE_HOURS } from './config'
 import { formatEt, type MarketStatus } from './calendar'
 
-export interface Liquidity { readonly volume24hUsd: number; readonly depthUsd: number }
+/** Pool depth (USDC + stock held by the pool), read onchain. Volume is not part of the rule yet (Day 3). */
+export interface Liquidity { readonly depthUsd: number }
 
 export interface GapInput {
   readonly poolPrice: number | null
@@ -30,7 +31,7 @@ export interface GapResult {
 const HOUR_MS = 3_600_000
 
 const liquidityOf = (l: Liquidity | null): GapResult['liquidity'] =>
-  !l ? 'unknown' : l.volume24hUsd >= MIN_VOLUME_24H_USD && l.depthUsd >= MIN_DEPTH_USD ? 'ok' : 'thin'
+  !l ? 'unknown' : l.depthUsd >= MIN_DEPTH_USD ? 'ok' : 'thin'
 
 const directionOf = (gap: number): 'up' | 'down' | 'flat' => (Math.abs(gap) < FLAT_THRESHOLD ? 'flat' : gap > 0 ? 'up' : 'down')
 

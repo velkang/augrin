@@ -42,8 +42,8 @@ export function BoardPage() {
           </ul>
           <p className="footnote muted">
             Base price: Aerodrome pool on Base. Oracle price: Chainlink, which holds its last value while the market is closed. Gap = Base
-            price ÷ oracle price − 1. Depth and 24 h volume are read onchain from the pool
-            {data.volumeCoverage < 0.9 ? ` (volume: ${Math.round(data.volumeCoverage * 100)}% of the last day recorded so far)` : ''}.
+            price ÷ oracle price − 1. Depth is what the pool holds, read onchain every minute; a gap only counts when the pool
+            holds at least $200K.
           </p>
         </>
       )}

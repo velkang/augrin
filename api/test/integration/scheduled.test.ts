@@ -13,7 +13,7 @@ describe('scheduled handler', () => {
     const fetchMock = vi.fn(rpcByMethod(fullResults()))
     vi.stubGlobal('fetch', fetchMock)
     await worker.scheduled(createScheduledController({ scheduledTime: 1_900_000_020_000, cron: '* * * * *' }), env)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
     expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe('https://rpc.test')
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM snapshots WHERE minute_ts = 1900000020').first<{ n: number }>()
     expect(n?.n).toBe(10)

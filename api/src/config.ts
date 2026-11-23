@@ -25,7 +25,7 @@ export const LONG_WEEKEND_HOURS = 72
 /** Gap rules (spec §4, §6). */
 export const CALL_THRESHOLD = 0.01
 export const FLAT_THRESHOLD = 0.0005
-export const MIN_VOLUME_24H_USD = 500_000
+/** Liquidity guard: pool depth only for now. The spec's 24 h volume ≥ $500K is dropped until an indexer (e.g. HyperSync) supplies it. */
 export const MIN_DEPTH_USD = 200_000
 /** An oracle update more than this long before the last close is labelled stale. */
 export const STALE_BEFORE_CLOSE_HOURS = 1
@@ -39,14 +39,3 @@ export const HISTORY_BUCKET_SECONDS = 5 * 60
 export const HISTORY_MAX_HOURS = 168
 /** Edge cache keys live under this made-up origin; it is never fetched. */
 export const CACHE_ORIGIN = 'https://cache.augrin.internal'
-
-/**
- * Swap logs (24 h volume). Base makes 5 blocks a second (measured 2026-11-23: 100,000 blocks in 20,000 s).
- * GeckoTerminal and DexScreener both answer 429 to Cloudflare's shared egress, so volume is read onchain.
- */
-export const BLOCKS_PER_SECOND = 5
-export const BLOCKS_PER_MINUTE = BLOCKS_PER_SECOND * 60
-/** The most blocks one eth_getLogs covers (10 minutes; publicnode accepts it). Longer gaps lose the oldest blocks. */
-export const MAX_LOG_BLOCKS = 3_000
-/** 24 h volume is shown only if the recorded logs cover at least this share of the day's blocks. */
-export const MIN_VOLUME_COVERAGE = 0.9
