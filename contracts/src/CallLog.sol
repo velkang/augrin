@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.28;
+
+import {SafeCastLib} from "solady/utils/SafeCastLib.sol";
+import {ICallLog} from "./interfaces/ICallLog.sol";
+import {IAggregatorV3} from "./interfaces/IAggregatorV3.sol";
+import {IERC20Decimals} from "./interfaces/IERC20Decimals.sol";
+import {IOnchainRegistry} from "./interfaces/IOnchainRegistry.sol";
+import {ISlipstreamPool} from "./interfaces/ISlipstreamPool.sol";
+import {GapMath} from "./libraries/GapMath.sol";
+import {TickMath} from "./libraries/TickMath.sol";
+
+/// @title Augrin CallLog
+/// @notice Direction calls on Coinbase tokenized stocks, committed while the Chainlink feed is held (market
+/// closed) and settled by anyone from the feed's first update at or after a stated time. Also exposes the
+/// weekend gap (pool TWAP vs feed) to any contract. Holds no funds and has no admin: markets are fixed here.
+contract CallLog is ICallLog {
+    using SafeCastLib for uint256;
+    using SafeCastLib for int256;
+
+    uint32 public constant override TWAP_WINDOW = 30 minutes;
+    /// @notice The feed must not have updated for this long at commit, so only off-hours calls get in.
+    uint256 public constant override MIN_HELD_SECONDS = 12 hours;
+    uint256 public constant override MAX_RESOLVE_DELAY = 7 days;
+
+    IOnchainRegistry public immutable registry;
+
+    string[] internal _tickers;
+    Market[] internal _markets;
+    /// @dev keccak256(ticker) => market id + 1 (0 = unknown).
+    mapping(bytes32 => uint256) internal _idPlusOne;
+    Call[] internal _calls;
+
+    constructor(
+        IOnchainRegistry registry_,
+        string[] memory tickers,
+        address[] memory tokens,
+        address[] memory pools,
+        address[] memory feeds
+    ) {
+        if (address(registry_) == address(0)) revert ZeroRegistry();
+        uint256 n = tickers.length;
+        if (n == 0 || n > type(uint8).max || tokens.length != n || pools.length != n || feeds.length != n) {
+            revert LengthMismatch();
+        }
+        registry = registry_;
+        for (uint256 i = 0; i < n; i++) {
+            _addMarket(i, tickers[i], tokens[i], pools[i], feeds[i]);
+        }
+    }
+
+    // ---------- markets ----------
+
+    function marketCount() external view override returns (uint256) {
+        return _markets.length;
+    }
+
+    function marketId(string calldata ticker) public view override returns (uint8) {
+        uint256 idPlusOne = _idPlusOne[keccak256(bytes(ticker))];
+        if (idPlusOne == 0) revert UnknownTicker(ticker);
+        return uint8(idPlusOne - 1);
+    }
+
+    function market(uint8 id) external view override returns (string memory ticker, Market memory info) {
+        if (id >= _markets.length) revert UnknownMarket(id);
+        return (_tickers[id], _markets[id]);
+    }
+
+    // ---------- gap ----------
+
+    function gap(string calldata ticker) external view override returns (int256) {
+        Market memory m = _markets[marketId(ticker)];
+        GapInfo memory info = _gapInfo(m);
+        if (info.paused) revert OraclePaused(m.token);
+        return info.gap;
+    }
+
+    function gapInfo(string calldata ticker) external view override returns (GapInfo memory) {
+        return _gapInfo(_markets[marketId(ticker)]);
+    }
+
+    // ---------- commit ----------
+
+    function commitCall(string calldata ticker, Direction direction, bytes32 reasonHash, uint40 resolveAfter)
+        external
+        override
+        returns (uint256)
+    {
+        return _commit(ticker, direction, reasonHash, resolveAfter);
+    }
+
+    function commitCalls(CallInput[] calldata inputs) external override returns (uint256[] memory callIds) {
+        callIds = new uint256[](inputs.length);
+        for (uint256 i = 0; i < inputs.length; i++) {
+            CallInput calldata input = inputs[i];
+            callIds[i] = _commit(input.ticker, input.direction, input.reasonHash, input.resolveAfter);
+        }
+    }
+
+    // ---------- resolve ----------
+
+    function resolve(uint256 callId, uint80 roundId) external override returns (Outcome) {
+        return _resolve(callId, roundId);
+    }
+
+    function resolveMany(uint256[] calldata callIds, uint80[] calldata roundIds)
+        external
+        override
+        returns (Outcome[] memory outcomes)
+    {
+        if (callIds.length != roundIds.length) revert LengthMismatch();
+        outcomes = new Outcome[](callIds.length);
+        for (uint256 i = 0; i < callIds.length; i++) {
+            outcomes[i] = _resolve(callIds[i], roundIds[i]);
+        }
+    }
+
+    // ---------- calls ----------
+
+    function callCount() external view override returns (uint256) {
+        return _calls.length;
+    }
+
+    function getCall(uint256 callId) external view override returns (Call memory) {
+        if (callId >= _calls.length) revert UnknownCall(callId);
+        return _calls[callId];
+    }
+
+    // ---------- internals ----------
+
+    function _addMarket(uint256 index, string memory ticker, address token, address pool, address feed) private {
+        bytes32 key = keccak256(bytes(ticker));
+        if (bytes(ticker).length == 0 || _idPlusOne[key] != 0) revert BadMarket(index);
+        address token0 = ISlipstreamPool(pool).token0();
+        address token1 = ISlipstreamPool(pool).token1();
+        if (token != token0 && token != token1) revert BadMarket(index);
+        bool stockIsToken0 = token == token0;
+        uint8 stockDecimals = IERC20Decimals(token).decimals();
+        uint8 quoteDecimals = IERC20Decimals(stockIsToken0 ? token1 : token0).decimals();
+        uint8 feedDecimals = IAggregatorV3(feed).decimals();
+        if (stockDecimals > 18 || quoteDecimals > 18 || feedDecimals > 18) revert BadMarket(index);
+        _idPlusOne[key] = index + 1;
+        _tickers.push(ticker);
+        _markets.push(Market(token, pool, feed, stockIsToken0, stockDecimals, quoteDecimals, feedDecimals));
+    }
+
+    function _gapInfo(Market memory m) private view returns (GapInfo memory info) {
+        (uint80 roundId, int256 answer,, uint256 updatedAt,) = IAggregatorV3(m.feed).latestRoundData();
+        (info.multiplier, info.paused) = registry.getOracleParams(m.token);
+        info.feedRoundId = roundId;
+        info.feedUpdatedAt = updatedAt;
+        info.feedPrice = GapMath.feedToE18(answer, m.feedDecimals);
+        info.twapPrice = _twapPrice(m);
+        info.gap = GapMath.gapE18(info.twapPrice, info.feedPrice);
+    }
+
+    function _twapPrice(Market memory m) private view returns (uint256) {
+        uint32[] memory secondsAgos = new uint32[](2);
+        secondsAgos[0] = TWAP_WINDOW;
+        (int56[] memory cumulatives,) = ISlipstreamPool(m.pool).observe(secondsAgos);
+        int24 tick = GapMath.averageTick(cumulatives[0], cumulatives[1], TWAP_WINDOW);
+        return GapMath.stockPriceE18(TickMath.sqrtPriceAtTick(tick), m.stockIsToken0, m.stockDecimals, m.quoteDecimals);
+    }
+
+    function _commit(string calldata ticker, Direction direction, bytes32 reasonHash, uint40 resolveAfter)
+        private
+        returns (uint256 callId)
+    {
+        uint8 id = marketId(ticker);
+        GapInfo memory info = _gapInfo(_markets[id]);
+        if (info.paused) revert OraclePaused(_markets[id].token);
+        if (block.timestamp < info.feedUpdatedAt + MIN_HELD_SECONDS) {
+            revert FeedNotHeld(info.feedUpdatedAt, MIN_HELD_SECONDS);
+        }
+        if (resolveAfter <= block.timestamp || resolveAfter > block.timestamp + MAX_RESOLVE_DELAY) {
+            revert BadResolveAfter(resolveAfter);
+        }
+        int128 refPrice = (info.feedPrice / 10 ** (18 - uint256(_markets[id].feedDecimals))).toInt256().toInt128();
+        int128 gapAtCommit = info.gap.toInt128();
+        callId = _calls.length;
+        _calls.push(_newCall(id, direction, reasonHash, resolveAfter, info, refPrice, gapAtCommit));
+        emit CallCommitted(
+            callId, msg.sender, id, direction, info.feedRoundId, refPrice, gapAtCommit, resolveAfter, reasonHash
+        );
+    }
+
+    function _newCall(
+        uint8 id,
+        Direction direction,
+        bytes32 reasonHash,
+        uint40 resolveAfter,
+        GapInfo memory info,
+        int128 refPrice,
+        int128 gapAtCommit
+    ) private view returns (Call memory c) {
+        c.author = msg.sender;
+        c.committedAt = uint40(block.timestamp);
+        c.resolveAfter = resolveAfter;
+        c.marketId = id;
+        c.direction = direction;
+        c.refRoundId = info.feedRoundId;
+        c.refUpdatedAt = uint40(info.feedUpdatedAt);
+        c.refPrice = refPrice;
+        c.gapAtCommit = gapAtCommit;
+        c.reasonHash = reasonHash;
+    }
+
+    function _resolve(uint256 callId, uint80 roundId) private returns (Outcome outcome) {
+        if (callId >= _calls.length) revert UnknownCall(callId);
+        Call storage c = _calls[callId];
+        if (c.outcome != Outcome.Pending) revert AlreadyResolved(callId);
+        Market memory m = _markets[c.marketId];
+        (, bool paused) = registry.getOracleParams(m.token);
+        if (paused) revert OraclePaused(m.token);
+        (int256 answer, uint256 updatedAt) = _firstRoundAtOrAfter(IAggregatorV3(m.feed), roundId, c.resolveAfter);
+        if (answer <= 0) revert BadAnswer(answer);
+        int128 price = answer.toInt128();
+        outcome = _outcome(c.direction, price, c.refPrice);
+        c.outcome = outcome;
+        c.resolvedRoundId = roundId;
+        c.resolvedPrice = price;
+        c.resolvedUpdatedAt = uint40(updatedAt);
+        emit CallResolved(callId, msg.sender, roundId, price, outcome);
+    }
+
+    /// @dev roundId must be updated at or after `after_`, and the round before it (same phase) before it.
+    /// The first round of a phase can't be checked this way, so it is rejected.
+    function _firstRoundAtOrAfter(IAggregatorV3 feed, uint80 roundId, uint40 after_)
+        private
+        view
+        returns (int256 answer, uint256 updatedAt)
+    {
+        (, answer,, updatedAt,) = feed.getRoundData(roundId);
+        if (updatedAt < after_ || uint64(roundId) <= 1) revert NotFirstRoundAfter(roundId);
+        (,,, uint256 previousUpdatedAt,) = feed.getRoundData(roundId - 1);
+        if (previousUpdatedAt >= after_) revert NotFirstRoundAfter(roundId);
+    }
+
+    function _outcome(Direction direction, int128 price, int128 refPrice) private pure returns (Outcome) {
+        if (price == refPrice) return Outcome.Flat;
+        bool wentUp = price > refPrice;
+        return wentUp == (direction == Direction.Up) ? Outcome.Hit : Outcome.Miss;
+    }
+}
