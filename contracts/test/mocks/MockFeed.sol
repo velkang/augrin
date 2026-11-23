@@ -36,6 +36,7 @@ contract MockFeed is IAggregatorV3 {
         return (id, r.answer, r.updatedAt, r.updatedAt, id);
     }
 
+    /// @dev Like the OCR2 aggregators on Base: a missing round returns zeros instead of reverting.
     function getRoundData(uint80 id)
         external
         view
@@ -43,7 +44,6 @@ contract MockFeed is IAggregatorV3 {
         returns (uint80, int256, uint256, uint256, uint80)
     {
         Round memory r = rounds[id];
-        require(r.updatedAt != 0, "No data present");
         return (id, r.answer, r.updatedAt, r.updatedAt, id);
     }
 }

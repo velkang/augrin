@@ -25,8 +25,8 @@ contract CallLogForkTest is Test {
     uint256 internal constant OVERNIGHT_BLOCK = 61_062_125;
     /// Mon 23 Nov 10:00 UTC.
     uint256 internal constant MONDAY_BLOCK = 61_188_125;
-    /// Mon 23 Nov 02:00 UTC: an hour into the overnight session.
-    uint40 internal constant RESOLVE_AFTER = 1_795_399_200;
+    /// Mon 23 Nov 05:30 UTC: six hours after the commit, inside the overnight session.
+    uint40 internal constant RESOLVE_AFTER = 1_795_411_800;
 
     string internal rpc;
     CallLog internal callLog;
@@ -99,7 +99,7 @@ contract CallLogForkTest is Test {
                 resolved++;
             }
         }
-        // Most feeds update within 8 hours of the overnight restart.
+        // Most feeds update between 05:30 and 10:00 UTC on a Monday.
         assertGe(resolved, 8, "resolved calls");
     }
 

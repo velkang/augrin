@@ -15,7 +15,9 @@ interface ICallLog {
         Pending,
         Hit,
         Miss,
-        Flat
+        Flat,
+        // Unresolvable: the multiplier changed (corporate action) or nobody resolved it within VOID_AFTER.
+        Void
     }
 
     /// @dev Fixed in the constructor.
@@ -56,6 +58,8 @@ interface ICallLog {
         int128 resolvedPrice;
         uint40 resolvedUpdatedAt;
         bytes32 reasonHash;
+        // Registry multiplier at commit, 18 decimals. If it differs at resolve, the call is void.
+        uint128 multiplierAtCommit;
     }
 
     struct CallInput {
@@ -71,6 +75,7 @@ interface ICallLog {
         // The feed's latest answer, 18 decimals. It already includes the token's multiplier.
         uint256 feedPrice;
         uint80 feedRoundId;
+        int256 feedAnswer;
         uint256 feedUpdatedAt;
         // From the registry, 18 decimals. For context only: it is not applied to the gap.
         uint256 multiplier;
@@ -87,12 +92,21 @@ interface ICallLog {
         uint80 refRoundId,
         int128 refPrice,
         int128 gapAtCommit,
+        uint40 refUpdatedAt,
         uint40 resolveAfter,
         bytes32 reasonHash
     );
 
+    /// @notice Also emitted for voided calls (roundId, price and updatedAt are 0 when voided after expiry).
     event CallResolved(
-        uint256 indexed callId, address indexed resolver, uint80 roundId, int128 price, Outcome outcome
+        uint256 indexed callId,
+        address indexed author,
+        uint8 indexed marketId,
+        address resolver,
+        uint80 roundId,
+        int128 price,
+        uint40 updatedAt,
+        Outcome outcome
     );
 
     error UnknownTicker(string ticker);
@@ -103,6 +117,8 @@ interface ICallLog {
     error BadAnswer(int256 answer);
     error AlreadyResolved(uint256 callId);
     error NotFirstRoundAfter(uint80 roundId);
+    error WrongPhase(uint80 roundId);
+    error TooEarlyToVoid(uint256 callId);
     error LengthMismatch();
     error BadMarket(uint256 index);
     error UnknownMarket(uint8 id);
@@ -111,12 +127,16 @@ interface ICallLog {
     function TWAP_WINDOW() external view returns (uint32);
     function MIN_HELD_SECONDS() external view returns (uint256);
     function MAX_RESOLVE_DELAY() external view returns (uint256);
+    function MIN_LEAD_SECONDS() external view returns (uint256);
+    function VOID_AFTER() external view returns (uint256);
 
     function marketCount() external view returns (uint256);
     function marketId(string calldata ticker) external view returns (uint8);
     function market(uint8 id) external view returns (string memory ticker, Market memory info);
 
     /// @notice The pool's 30-minute TWAP versus the feed, minus one, 18 decimals. Reverts while paused.
+    /// @dev A 30-minute TWAP on a thin weekend pool can be moved by a determined trader. Treat it as a signal,
+    /// not as a price to settle funds against.
     function gap(string calldata ticker) external view returns (int256);
     function gapInfo(string calldata ticker) external view returns (GapInfo memory);
 
@@ -130,6 +150,9 @@ interface ICallLog {
     function resolveMany(uint256[] calldata callIds, uint80[] calldata roundIds)
         external
         returns (Outcome[] memory);
+
+    /// @notice Marks a call Void once VOID_AFTER has passed since its resolveAfter without a resolution.
+    function voidCall(uint256 callId) external;
 
     function callCount() external view returns (uint256);
     function getCall(uint256 callId) external view returns (Call memory);

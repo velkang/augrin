@@ -12,25 +12,6 @@ import {MockRegistry} from "./mocks/MockRegistry.sol";
 import {MockToken} from "./mocks/MockToken.sol";
 
 contract CallLogTest is Test {
-    event CallCommitted(
-        uint256 indexed callId,
-        address indexed author,
-        uint8 indexed marketId,
-        ICallLog.Direction direction,
-        uint80 refRoundId,
-        int128 refPrice,
-        int128 gapAtCommit,
-        uint40 resolveAfter,
-        bytes32 reasonHash
-    );
-    event CallResolved(
-        uint256 indexed callId,
-        address indexed resolver,
-        uint80 roundId,
-        int128 price,
-        ICallLog.Outcome outcome
-    );
-
     /// Fri 20 Nov 2026 23:42:40 UTC: the feed's last update before the weekend.
     uint256 internal constant FRIDAY = 1_795_218_160;
     /// Sun 22 Nov 2026 19:30 ET.
@@ -174,6 +155,7 @@ contract CallLogTest is Test {
         assertEq(info.gap, callLog.gap("AAPL"));
         assertGt(info.twapPrice, 136e18);
         assertEq(info.feedRoundId, (uint80(1) << 64) | 1);
+        assertEq(info.feedAnswer, FRIDAY_PRICE);
     }
 
     function test_gapRevertsWhilePaused() public {
@@ -201,7 +183,7 @@ contract CallLogTest is Test {
     function test_commitRecordsCall() public {
         int256 gapNow = callLog.gap("NVDA");
         vm.expectEmit(address(callLog));
-        emit CallCommitted(
+        emit ICallLog.CallCommitted(
             0,
             alice,
             0,
@@ -209,6 +191,7 @@ contract CallLogTest is Test {
             (uint80(1) << 64) | 1,
             int128(FRIDAY_PRICE),
             int128(gapNow),
+            uint40(FRIDAY),
             MONDAY_OPEN,
             REASON
         );
@@ -229,6 +212,15 @@ contract CallLogTest is Test {
         assertEq(c.gapAtCommit, gapNow);
         assertEq(uint8(c.outcome), uint8(ICallLog.Outcome.Pending));
         assertEq(c.reasonHash, REASON);
+        assertEq(c.multiplierAtCommit, 1e18);
+    }
+
+    function test_commitNeedsSixHoursLead() public {
+        uint40 soon = uint40(SUNDAY + 6 hours - 1);
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.BadResolveAfter.selector, soon));
+        callLog.commitCall("NVDA", ICallLog.Direction.Up, REASON, soon);
+        callLog.commitCall("NVDA", ICallLog.Direction.Up, REASON, soon + 1);
+        assertEq(callLog.callCount(), 1);
     }
 
     function test_commitRevertsWhilePaused() public {
@@ -286,7 +278,9 @@ contract CallLogTest is Test {
         uint256 id = _commit(ICallLog.Direction.Up);
         uint80 round = _openWith(FRIDAY_PRICE + 1e8);
         vm.expectEmit(address(callLog));
-        emit CallResolved(id, bob, round, int128(FRIDAY_PRICE + 1e8), ICallLog.Outcome.Hit);
+        emit ICallLog.CallResolved(
+            id, alice, 0, bob, round, int128(FRIDAY_PRICE + 1e8), MONDAY_OPEN + 5, ICallLog.Outcome.Hit
+        );
         vm.prank(bob);
         assertEq(uint8(callLog.resolve(id, round)), uint8(ICallLog.Outcome.Hit));
         ICallLog.Call memory c = callLog.getCall(id);
@@ -351,8 +345,67 @@ contract CallLogTest is Test {
     function test_resolveRejectsMissingRound() public {
         uint256 id = _commit(ICallLog.Direction.Up);
         vm.warp(MONDAY_OPEN + 60);
-        vm.expectRevert(bytes("No data present"));
-        callLog.resolve(id, (uint80(1) << 64) | 9);
+        uint80 missing = (uint80(1) << 64) | 9;
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.NotFirstRoundAfter.selector, missing));
+        callLog.resolve(id, missing);
+    }
+
+    function test_resolveAcceptsRoundExactlyAtResolveAfter() public {
+        uint256 id = _commit(ICallLog.Direction.Up);
+        uint80 round = nvdaFeed.push(FRIDAY_PRICE + 1, MONDAY_OPEN);
+        vm.warp(MONDAY_OPEN + 60);
+        assertEq(uint8(callLog.resolve(id, round)), uint8(ICallLog.Outcome.Hit));
+    }
+
+    function test_resolveRejectsRoundFromOlderPhase() public {
+        uint256 id = _commit(ICallLog.Direction.Up);
+        // Phase 1 keeps transmitting after phase 2 starts (seen on the NVDA proxy: ~9 days of overlap).
+        nvdaFeed.push(FRIDAY_PRICE, MONDAY_OPEN - 60);
+        uint80 oldPhase = nvdaFeed.push(FRIDAY_PRICE + 1, MONDAY_OPEN + 5);
+        nvdaFeed.newPhase();
+        nvdaFeed.push(FRIDAY_PRICE, MONDAY_OPEN - 30);
+        uint80 current = nvdaFeed.push(FRIDAY_PRICE - 1, MONDAY_OPEN + 10);
+        vm.warp(MONDAY_OPEN + 60);
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.WrongPhase.selector, oldPhase));
+        callLog.resolve(id, oldPhase);
+        assertEq(uint8(callLog.resolve(id, current)), uint8(ICallLog.Outcome.Miss));
+    }
+
+    function test_resolveVoidsWhenMultiplierChanged() public {
+        uint256 id = _commit(ICallLog.Direction.Up);
+        uint80 round = _openWith(FRIDAY_PRICE * 2);
+        registry.set(address(nvda), 2e18, false);
+        assertEq(uint8(callLog.resolve(id, round)), uint8(ICallLog.Outcome.Void));
+        assertEq(uint8(callLog.getCall(id).outcome), uint8(ICallLog.Outcome.Void));
+    }
+
+    function test_voidAfterExpiry() public {
+        uint256 id = _commit(ICallLog.Direction.Up);
+        uint256 expiry = uint256(MONDAY_OPEN) + 14 days;
+        vm.warp(expiry - 1);
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.TooEarlyToVoid.selector, id));
+        callLog.voidCall(id);
+        vm.warp(expiry);
+        vm.expectEmit(address(callLog));
+        emit ICallLog.CallResolved(id, alice, 0, bob, 0, 0, 0, ICallLog.Outcome.Void);
+        vm.prank(bob);
+        callLog.voidCall(id);
+        assertEq(uint8(callLog.getCall(id).outcome), uint8(ICallLog.Outcome.Void));
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.AlreadyResolved.selector, id));
+        callLog.voidCall(id);
+    }
+
+    function test_voidUnknownCall() public {
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.UnknownCall.selector, 5));
+        callLog.voidCall(5);
+    }
+
+    function test_resolvedCallCannotBeVoided() public {
+        uint256 id = _commit(ICallLog.Direction.Up);
+        _resolveAtOpen(id);
+        vm.warp(uint256(MONDAY_OPEN) + 15 days);
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.AlreadyResolved.selector, id));
+        callLog.voidCall(id);
     }
 
     function test_resolveRevertsWhilePaused() public {
@@ -422,9 +475,15 @@ contract CallLogTest is Test {
         assertEq(callLog.TWAP_WINDOW(), 1800);
         assertEq(callLog.MIN_HELD_SECONDS(), 12 hours);
         assertEq(callLog.MAX_RESOLVE_DELAY(), 7 days);
+        assertEq(callLog.MIN_LEAD_SECONDS(), 6 hours);
+        assertEq(callLog.VOID_AFTER(), 14 days);
     }
 
     // ---------- helpers ----------
+
+    function _resolveAtOpen(uint256 id) internal {
+        callLog.resolve(id, _openWith(FRIDAY_PRICE + 1));
+    }
 
     function _commit(ICallLog.Direction direction) internal returns (uint256) {
         vm.prank(alice);
