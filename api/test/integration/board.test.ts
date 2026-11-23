@@ -24,16 +24,13 @@ interface BoardRow {
 interface Board {
   market: { phase: string; nextOpenMs: number }
   minuteTs: number
-  liquiditySource: string
-  liquidityError: string | null
+  volumeSource: string
+  volumeError: string | null
   rows: BoardRow[]
 }
 
-const geckoBody = {
-  data: TICKERS.map((t, i) => ({
-    attributes: { address: t.pool, reserve_in_usd: String(i === 9 ? 50_000 : 1_000_000), volume_usd: { h24: '5000000' } },
-  })),
-}
+/** TSLA (index 9) trades only $100K a day: thin. */
+const dexBody = { pairs: TICKERS.map((t, i) => ({ pairAddress: t.pool, volume: { h24: i === 9 ? 100_000 : 5_000_000 } })) }
 
 async function record(offsetMinutes: number) {
   await insertSnapshots(env.DB, buildSnapshotRows(TICKERS, decodeSnapshot(TICKERS, fullResults()), MINUTE(offsetMinutes)))
@@ -49,7 +46,7 @@ let fetchSpy: ReturnType<typeof vi.spyOn>
 beforeEach(async () => {
   await env.DB.exec('DELETE FROM snapshots')
   vi.useFakeTimers({ toFake: ['Date'] })
-  fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(geckoBody)))
+  fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(dexBody)))
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -65,7 +62,7 @@ describe('GET /api/board', () => {
     const { status, body } = await getBoard()
     expect(status).toBe(200)
     expect(body.data.market.phase).toBe('weekend')
-    expect(body.data.liquiditySource).toBe('geckoterminal')
+    expect(body.data.volumeSource).toBe('dexscreener')
     const rows = body.data.rows
     expect(rows).toHaveLength(TICKERS.length)
     // Paused (META) and no-data rows go last; the rest by |gap|, largest first.
@@ -73,20 +70,23 @@ describe('GET /api/board', () => {
     const gaps = rows.filter((r) => r.status === 'ok').map((r) => Math.abs(r.gap ?? 0))
     expect(gaps).toEqual([...gaps].sort((a, b) => b - a))
     const tsla = rows.find((r) => r.ticker === 'TSLA')
-    expect(tsla).toMatchObject({ symbol: 'TSLAc', liquidity: 'thin', depthUsd: 50_000, volume24hUsd: 5_000_000, headline: false })
+    // Depth from the snapshot: 500,000 USDC + 1,000 shares at $1.
+    expect(tsla).toMatchObject({ symbol: 'TSLAc', liquidity: 'thin', volume24hUsd: 100_000, headline: false })
+    expect(tsla?.depthUsd).toBeCloseTo(501_000, 0)
     const aapl = rows.find((r) => r.ticker === 'AAPL')
     expect(aapl).toMatchObject({ liquidity: 'ok', headline: true })
     // Three recorded minutes in three 15-minute buckets.
     expect(aapl?.spark).toEqual([100, 100, 100])
   })
 
-  it('still answers when GeckoTerminal is down, with liquidity unknown', async () => {
+  it('still answers when both volume sources are down, with liquidity unknown', async () => {
     vi.setSystemTime(NOW_MS + 7 * 60_000)
     await record(7)
     fetchSpy.mockImplementation(async () => new Response('busy', { status: 429 }))
     const { body } = await getBoard()
-    expect(body.data.liquiditySource).toBe('unavailable')
-    expect(body.data.liquidityError).toBe('GeckoTerminal HTTP 429')
+    expect(body.data.volumeSource).toBe('unavailable')
+    expect(body.data.volumeError).toBe('DexScreener HTTP 429; GeckoTerminal HTTP 429')
+    expect(body.data.rows[0].depthUsd).toBeGreaterThan(0)
     expect(body.data.rows.every((r) => r.liquidity === 'unknown' && !r.headline)).toBe(true)
   })
 

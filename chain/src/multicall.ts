@@ -1,5 +1,5 @@
 import type { Hex } from 'viem'
-import { MULTICALL3, ONCHAIN_REGISTRY, type TickerConfig } from './constants'
+import { MULTICALL3, ONCHAIN_REGISTRY, USDC, type TickerConfig } from './constants'
 import { decodeAggregate3, encodeAggregate3, readBool, readInt, readUint, wordCount, type Aggregate3Call, type Aggregate3Result } from './abi-words'
 
 export type Call3 = Aggregate3Call
@@ -13,6 +13,9 @@ export interface TickerRead {
   readonly slot0: Slot0Read | null
   readonly round: RoundRead | null
   readonly oracle: OracleParamsRead | null
+  /** Raw quote-token (USDC) and stock-token balances held by the pool: its depth. */
+  readonly quoteBalance: bigint | null
+  readonly stockBalance: bigint | null
 }
 
 export interface Snapshot {
@@ -28,17 +31,23 @@ const SEL = Object.freeze({
   slot0: '0x3850c7bd',
   latestRoundData: '0xfeaf968c',
   getOracleParams: '0xd4197e82',
+  balanceOf: '0x70a08231',
 } as const)
 
 /** Minimum return words: Slipstream slot0 = 6, latestRoundData = 5, getOracleParams = 2. */
-const WORDS = Object.freeze({ slot0: 6, round: 5, oracle: 2 })
+const WORDS = Object.freeze({ slot0: 6, round: 5, oracle: 2, balance: 1 })
 
 const BLOCK_CALLS = 2
-const CALLS_PER_TICKER = 3
+const CALLS_PER_TICKER = 5
 
-const oracleParamsCall = (token: string): Hex => `${SEL.getOracleParams}${token.slice(2).toLowerCase().padStart(64, '0')}`
+const addressArg = (address: string): string => address.slice(2).toLowerCase().padStart(64, '0')
+const oracleParamsCall = (token: string): Hex => `${SEL.getOracleParams}${addressArg(token)}`
+const balanceOfCall = (holder: string): Hex => `${SEL.balanceOf}${addressArg(holder)}`
 
-/** Call order: [blockNumber, blockTimestamp, then per ticker: slot0, latestRoundData, getOracleParams]. */
+/**
+ * Call order: [blockNumber, blockTimestamp, then per ticker: slot0, latestRoundData, getOracleParams,
+ * USDC.balanceOf(pool), stock.balanceOf(pool)]. All pools quote in USDC.
+ */
 export function buildSnapshotCalls(tickers: readonly TickerConfig[]): readonly Call3[] {
   const blockCalls: Call3[] = [
     { target: MULTICALL3, allowFailure: false, callData: SEL.getBlockNumber },
@@ -48,6 +57,8 @@ export function buildSnapshotCalls(tickers: readonly TickerConfig[]): readonly C
     { target: t.pool, allowFailure: true, callData: SEL.slot0 },
     { target: t.feed, allowFailure: true, callData: SEL.latestRoundData },
     { target: ONCHAIN_REGISTRY, allowFailure: true, callData: oracleParamsCall(t.token) },
+    { target: USDC, allowFailure: true, callData: balanceOfCall(t.pool) },
+    { target: t.token, allowFailure: true, callData: balanceOfCall(t.pool) },
   ])
   return [...blockCalls, ...tickerCalls]
 }
@@ -72,6 +83,8 @@ const decodeRound = (d: Hex): RoundRead => ({ roundId: readUint(d, 0), answer: r
 
 const decodeOracle = (d: Hex): OracleParamsRead => ({ multiplier: readUint(d, 0), paused: readBool(d, 1) })
 
+const decodeBalance = (d: Hex): bigint => readUint(d, 0)
+
 export function decodeSnapshot(tickers: readonly TickerConfig[], data: Hex): Snapshot {
   const results = decodeAggregate3(data)
   const expected = BLOCK_CALLS + CALLS_PER_TICKER * tickers.length
@@ -85,6 +98,8 @@ export function decodeSnapshot(tickers: readonly TickerConfig[], data: Hex): Sna
       slot0: safeDecode(results[at], WORDS.slot0, decodeSlot0),
       round: safeDecode(results[at + 1], WORDS.round, decodeRound),
       oracle: safeDecode(results[at + 2], WORDS.oracle, decodeOracle),
+      quoteBalance: safeDecode(results[at + 3], WORDS.balance, decodeBalance),
+      stockBalance: safeDecode(results[at + 4], WORDS.balance, decodeBalance),
     }
   })
   return { blockNumber: readUint(results[0].returnData, 0), blockTimestamp: readUint(results[1].returnData, 0), reads }

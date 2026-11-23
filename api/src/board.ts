@@ -1,43 +1,41 @@
 import { TICKERS } from '@augrin/chain'
-import { LIQUIDITY_CACHE_SECONDS, SPARK_BUCKET_SECONDS, SPARK_HOURS } from './config'
+import { SPARK_BUCKET_SECONDS, SPARK_HOURS, VOLUME_CACHE_SECONDS } from './config'
 import { bucketOf, cached } from './edge-cache'
 import { readSparklines } from './history'
-import { poolOfTicker, TICKER_BY_NAME } from './tickers'
 import { readLatestGaps, type LatestGaps, type TickerGap } from './latest-gaps'
-import { fetchLiquidity, type LiquidityMap } from './liquidity'
-import type { Liquidity } from './gap'
+import { TICKER_BY_NAME } from './tickers'
+import { fetchVolumes, type VolumeMap } from './volume'
 
 export interface BoardRow extends TickerGap {
   readonly symbol: string
-  readonly volume24hUsd: number | null
-  readonly depthUsd: number | null
   /** Average Base pool price per 15 minutes over the last 48 h, oldest first. */
   readonly spark: readonly number[]
 }
 
 export interface Board extends Omit<LatestGaps, 'gaps'> {
-  readonly liquiditySource: 'geckoterminal' | 'unavailable'
-  /** Why liquidity is unavailable (e.g. "GeckoTerminal HTTP 403"); null when it loaded. */
-  readonly liquidityError: string | null
+  readonly volumeSource: 'dexscreener' | 'geckoterminal' | 'unavailable'
+  /** Why volume is unavailable (e.g. "DexScreener HTTP 429; GeckoTerminal HTTP 429"); null when it loaded. */
+  readonly volumeError: string | null
   readonly rows: readonly BoardRow[]
 }
 
-
-interface CachedLiquidity {
-  readonly pools: LiquidityMap | null
-  readonly error: string | null
+interface CachedVolumes {
+  readonly source: Board['volumeSource']
+  readonly entries: readonly (readonly [string, number])[]
 }
 
-/** Liquidity for all pools, from the edge cache (5 min) or one GeckoTerminal call. Failures are not cached. */
-export async function cachedLiquidity(nowMs: number): Promise<CachedLiquidity> {
+/** 24 h volume for all pools, from the edge cache (5 min) or one upstream call. Failures are not cached. */
+async function cachedVolumes(nowMs: number): Promise<{ volumes: VolumeMap | null; source: Board['volumeSource']; error: string | null }> {
   const failures: string[] = []
-  const entries = await cached(`liquidity:${bucketOf(nowMs, LIQUIDITY_CACHE_SECONDS)}`, LIQUIDITY_CACHE_SECONDS, async () => {
-    const result = await fetchLiquidity(TICKERS.map((t) => t.pool))
-    if (result.ok) return [...result.pools.entries()]
+  const hit = await cached<CachedVolumes | null>(`volumes:${bucketOf(nowMs, VOLUME_CACHE_SECONDS)}`, VOLUME_CACHE_SECONDS, async () => {
+    const result = await fetchVolumes(TICKERS.map((t) => t.pool))
+    if (result.ok) return { source: result.source, entries: [...result.volumes.entries()] }
     failures.push(result.error)
     return null
   })
-  return entries ? { pools: new Map(entries), error: null } : { pools: null, error: failures[0] ?? 'unavailable' }
+  return hit
+    ? { volumes: new Map(hit.entries), source: hit.source, error: null }
+    : { volumes: null, source: 'unavailable', error: failures[0] ?? 'unavailable' }
 }
 
 /** ok rows by |gap| (largest first), then paused / no-data rows by ticker. */
@@ -48,27 +46,21 @@ function rank(a: BoardRow, b: BoardRow): number {
   return a.ticker.localeCompare(b.ticker)
 }
 
-const rowOf = (gap: TickerGap, liquidity: Liquidity | undefined, spark: readonly number[] | undefined): BoardRow => ({
-  ...gap,
-  symbol: TICKER_BY_NAME.get(gap.ticker)?.symbol ?? gap.ticker,
-  volume24hUsd: liquidity?.volume24hUsd ?? null,
-  depthUsd: liquidity?.depthUsd ?? null,
-  spark: spark ?? [],
-})
-
 export async function buildBoard(db: D1Database, nowMs: number): Promise<Board> {
-  const { pools: liquidity, error: liquidityError } = await cachedLiquidity(nowMs)
+  const { volumes, source, error } = await cachedVolumes(nowMs)
   const [latest, sparks] = await Promise.all([
-    readLatestGaps(db, nowMs, liquidity),
+    readLatestGaps(db, nowMs, volumes),
     readSparklines(db, bucketOf(nowMs - SPARK_HOURS * 3_600_000, SPARK_BUCKET_SECONDS), SPARK_BUCKET_SECONDS),
   ])
-  const rows = latest.gaps.map((g) => rowOf(g, liquidity?.get(poolOfTicker(g.ticker)), sparks.get(g.ticker)))
+  const rows = latest.gaps.map(
+    (g): BoardRow => ({ ...g, symbol: TICKER_BY_NAME.get(g.ticker)?.symbol ?? g.ticker, spark: sparks.get(g.ticker) ?? [] }),
+  )
   return {
     market: latest.market,
     minuteTs: latest.minuteTs,
     snapshotAgeMinutes: latest.snapshotAgeMinutes,
-    liquiditySource: liquidity ? 'geckoterminal' : 'unavailable',
-    liquidityError,
+    volumeSource: source,
+    volumeError: error,
     rows: [...rows].sort(rank),
   }
 }

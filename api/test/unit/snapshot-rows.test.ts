@@ -32,9 +32,14 @@ describe('buildSnapshotRows', () => {
       multiplierWad: MULTIPLIER.toString(),
       multiplier: 1.00054,
       paused: 0,
+      quoteBalance: 500_000,
+      stockBalance: 1_000,
+      depthUsd: 600_000,
     })
     expect(rows[1].poolPrice).toBe(25)
     expect(rows[3].paused).toBe(1)
+    // 500,000 USDC + 1,000 shares at $25.
+    expect(rows[1].depthUsd).toBeCloseTo(525_000, 3)
   })
 
   it('writes nulls for a ticker whose reads failed', () => {
@@ -42,6 +47,7 @@ describe('buildSnapshotRows', () => {
     expect(rows[0]).toMatchObject({
       ticker: TICKERS[0].ticker, sqrtPriceX96: null, tick: null, poolPrice: null,
       clRoundId: null, clAnswer: null, clPrice: null, clUpdatedAt: null, multiplierWad: null, multiplier: null, paused: null,
+      quoteBalance: null, stockBalance: null, depthUsd: null,
     })
   })
 

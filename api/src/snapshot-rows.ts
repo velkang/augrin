@@ -1,4 +1,4 @@
-import { FEED_DECIMALS, MULTIPLIER_DECIMALS, type TickerConfig } from '@augrin/chain'
+import { FEED_DECIMALS, MULTIPLIER_DECIMALS, STOCK_DECIMALS, USDC_DECIMALS, type TickerConfig } from '@augrin/chain'
 import { e18ToNumber, fixedToNumber, poolPriceE18 } from '@augrin/chain'
 import type { Snapshot, Slot0Read, TickerRead } from '@augrin/chain'
 
@@ -17,6 +17,10 @@ export interface SnapshotRow {
   readonly multiplierWad: string | null
   readonly multiplier: number | null
   readonly paused: 0 | 1 | null
+  /** Pool balances in whole tokens, and their USD value (USDC + stock × pool price): the pool's depth. */
+  readonly quoteBalance: number | null
+  readonly stockBalance: number | null
+  readonly depthUsd: number | null
 }
 
 export const minuteOf = (timeMs: number): number => Math.floor(timeMs / 60_000) * 60
@@ -33,14 +37,21 @@ function priceOf(slot0: Slot0Read, cfg: TickerConfig): number | null {
   )
 }
 
+function depthOf(quote: number | null, stock: number | null, poolPrice: number | null): number | null {
+  return quote === null || stock === null || poolPrice === null ? null : quote + stock * poolPrice
+}
+
 function rowFor(read: TickerRead, cfg: TickerConfig, base: Pick<SnapshotRow, 'minuteTs' | 'blockNumber' | 'blockTimestamp'>): SnapshotRow {
   const { slot0, round, oracle } = read
+  const poolPrice = slot0 ? priceOf(slot0, cfg) : null
+  const quoteBalance = read.quoteBalance === null ? null : fixedToNumber(read.quoteBalance, USDC_DECIMALS)
+  const stockBalance = read.stockBalance === null ? null : fixedToNumber(read.stockBalance, STOCK_DECIMALS)
   return {
     ...base,
     ticker: read.ticker,
     sqrtPriceX96: slot0 ? slot0.sqrtPriceX96.toString() : null,
     tick: slot0 ? slot0.tick : null,
-    poolPrice: slot0 ? priceOf(slot0, cfg) : null,
+    poolPrice,
     clRoundId: round ? round.roundId.toString() : null,
     clAnswer: round ? round.answer.toString() : null,
     clPrice: round ? fixedToNumber(round.answer, FEED_DECIMALS) : null,
@@ -48,6 +59,9 @@ function rowFor(read: TickerRead, cfg: TickerConfig, base: Pick<SnapshotRow, 'mi
     multiplierWad: oracle ? oracle.multiplier.toString() : null,
     multiplier: oracle ? fixedToNumber(oracle.multiplier, MULTIPLIER_DECIMALS) : null,
     paused: oracle ? (oracle.paused ? 1 : 0) : null,
+    quoteBalance,
+    stockBalance,
+    depthUsd: depthOf(quoteBalance, stockBalance, poolPrice),
   }
 }
 
