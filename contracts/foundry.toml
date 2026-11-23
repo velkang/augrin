@@ -1,0 +1,28 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+test = "test"
+script = "script"
+solc_version = "0.8.28"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 10_000
+bytecode_hash = "ipfs"
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "solady/=lib/solady/src/",
+]
+
+[profile.default.fuzz]
+runs = 512
+
+[rpc_endpoints]
+# Archive reads work on the public Base RPC (publicnode needs a token for archive state).
+base = "${BASE_RPC_URL}"
+
+[etherscan]
+base = { key = "${ETHERSCAN_API_KEY}", chain = 8453 }
+
+[fmt]
+line_length = 110
