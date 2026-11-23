@@ -1,8 +1,7 @@
 import { Hono } from 'hono'
 import { readHealth, readLatestSnapshots } from './snapshots'
-import { API_CACHE_SECONDS, BOARD_CACHE_SECONDS, HISTORY_MAX_HOURS } from './config'
-import { buildBoard } from './board'
-import { bucketOf, cached } from './edge-cache'
+import { API_CACHE_SECONDS, HISTORY_MAX_HOURS } from './config'
+import { getBoard } from './board'
 import { buildTickerPage } from './ticker'
 import { readRecentRuns } from './run-log'
 import { readLatestGaps } from './latest-gaps'
@@ -23,9 +22,7 @@ api.get('/snapshots/latest', async (c) => c.json({ success: true, data: await re
 api.get('/gaps', async (c) => c.json({ success: true, data: await readLatestGaps(c.env.DB, Date.now()) }))
 
 api.get('/board', async (c) => {
-  const nowMs = Date.now()
-  const board = await cached(`board:${bucketOf(nowMs, 60)}`, BOARD_CACHE_SECONDS, () => buildBoard(c.env.DB, nowMs))
-  return c.json({ success: true, data: board })
+  return c.json({ success: true, data: await getBoard(c.env.DB, Date.now()) })
 })
 
 const HOURS_ERROR = `hours must be a whole number from 1 to ${HISTORY_MAX_HOURS}`

@@ -1,7 +1,7 @@
 import { CALL_LOG, rpcUrlsOf } from '@augrin/chain'
 import type { Address } from 'viem'
-import { HISTORY_BUCKET_SECONDS, ONCHAIN_GAP_CACHE_SECONDS } from './config'
-import { buildBoard, type BoardRow } from './board'
+import { HISTORY_BUCKET_SECONDS, ONCHAIN_GAP_CACHE_SECONDS, TICKER_CACHE_SECONDS } from './config'
+import { getBoard, type BoardRow } from './board'
 import type { MarketStatus } from './calendar'
 import { bucketOf, cached } from './edge-cache'
 import { readTickerHistory, type HistoryPoint } from './history'
@@ -37,11 +37,17 @@ function sinceOf(sessionOpenMs: number, nowMs: number, hours: number | null): nu
   return bucketOf(fromMs, HISTORY_BUCKET_SECONDS)
 }
 
-/** null for an unknown ticker. `ticker` is matched case-insensitively. */
+/** null for an unknown ticker. `ticker` is matched case-insensitively. Cached per ticker, window and minute. */
 export async function buildTickerPage(env: Env, rawTicker: string, nowMs: number, hours: number | null): Promise<TickerPage | null> {
   const config = TICKER_BY_NAME.get(rawTicker.toUpperCase())
   if (!config) return null
-  const board = await buildBoard(env.DB, nowMs)
+  const key = `ticker:${config.ticker}:${hours ?? 'session'}:${bucketOf(nowMs, 60)}`
+  return cached(key, TICKER_CACHE_SECONDS, () => loadTickerPage(env, config.ticker, config.symbol, nowMs, hours))
+}
+
+async function loadTickerPage(env: Env, ticker: string, symbol: string, nowMs: number, hours: number | null): Promise<TickerPage> {
+  const config = { ticker, symbol }
+  const board = await getBoard(env.DB, nowMs)
   const sinceTs = sinceOf(board.market.sessionOpenMs, nowMs, hours)
   const [history, onchain] = await Promise.all([
     readTickerHistory(env.DB, config.ticker, sinceTs, HISTORY_BUCKET_SECONDS),

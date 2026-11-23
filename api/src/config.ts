@@ -33,6 +33,7 @@ export const STALE_BEFORE_CLOSE_HOURS = 1
 /** Board and ticker page (Day 3). */
 export const BOARD_CACHE_SECONDS = 30
 export const ONCHAIN_GAP_CACHE_SECONDS = 60
+export const TICKER_CACHE_SECONDS = 60
 export const SPARK_HOURS = 48
 export const SPARK_BUCKET_SECONDS = 15 * 60
 export const HISTORY_BUCKET_SECONDS = 5 * 60

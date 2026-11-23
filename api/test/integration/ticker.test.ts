@@ -104,6 +104,26 @@ describe('GET /api/tickers/:ticker', () => {
     expect(body.data.onchain).toBeNull()
   })
 
+  it('serves a repeat request in the same minute from the edge cache', async () => {
+    vi.setSystemTime(NOW_MS + 4 * 60_000)
+    await record(NOW_MS / 1000 + 180)
+    const first = await get('/api/tickers/MSFT')
+    await env.DB.exec('DELETE FROM snapshots')
+    const again = await get('/api/tickers/MSFT')
+    expect(again.body.data.row?.status).toBe('ok')
+    expect(again.body.data.history).toEqual(first.body.data.history)
+  })
+
+  it('reuses the cached board for the ticker row', async () => {
+    vi.setSystemTime(NOW_MS + 5 * 60_000)
+    await record(NOW_MS / 1000 + 240)
+    await worker.fetch(new Request('https://augrin.test/api/board'), env, {} as ExecutionContext)
+    await env.DB.exec('DELETE FROM snapshots')
+    const { body } = await get('/api/tickers/GOOGL')
+    expect(body.data.row?.status).toBe('ok')
+    expect(body.data.history).toEqual([])
+  })
+
   it('rejects an unknown ticker and a bad window', async () => {
     vi.setSystemTime(NOW_MS + 3 * 60_000)
     const unknown = await get('/api/tickers/XYZ')
