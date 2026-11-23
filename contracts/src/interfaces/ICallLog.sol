@@ -3,7 +3,7 @@ pragma solidity ^0.8.28;
 
 /// @title Augrin CallLog
 /// @notice Direction calls on Coinbase tokenized stocks, made while Wall Street is closed and settled from
-/// Chainlink by anyone. Holds no funds and has no admin.
+/// Chainlink by anyone. Holds no funds. Markets are append-only: nobody can change or remove one.
 interface ICallLog {
     /// @notice Up: the first feed price at or after `resolveAfter` is above the reference price. Down: below.
     enum Direction {
@@ -84,6 +84,9 @@ interface ICallLog {
         int256 gap;
     }
 
+    event MarketAdded(uint8 indexed id, string ticker, address token, address pool, address feed);
+    event AdderRenounced(address indexed adder);
+
     event CallCommitted(
         uint256 indexed callId,
         address indexed author,
@@ -123,12 +126,19 @@ interface ICallLog {
     error BadMarket(uint256 index);
     error UnknownMarket(uint8 id);
     error ZeroRegistry();
+    error NotAdder(address caller);
+    error MarketLimit();
 
     function TWAP_WINDOW() external view returns (uint32);
     function MIN_HELD_SECONDS() external view returns (uint256);
     function MAX_RESOLVE_DELAY() external view returns (uint256);
     function MIN_LEAD_SECONDS() external view returns (uint256);
     function VOID_AFTER() external view returns (uint256);
+
+    function adder() external view returns (address);
+    /// @notice Appends a market (adder only). Existing markets and calls are never affected.
+    function addMarket(MarketInput calldata input) external returns (uint8 id);
+    function renounceAdder() external;
 
     function marketCount() external view returns (uint256);
     function marketId(string calldata ticker) external view returns (uint8);

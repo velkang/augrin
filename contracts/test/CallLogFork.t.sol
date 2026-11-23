@@ -144,7 +144,7 @@ contract CallLogForkTest is Test {
     }
 
     function _deploy() internal returns (CallLog) {
-        return new CallLog(IOnchainRegistry(BaseMarkets.REGISTRY), BaseMarkets.all());
+        return new CallLog(IOnchainRegistry(BaseMarkets.REGISTRY), address(this), BaseMarkets.all());
     }
 
     function _commitAll() internal returns (uint256[] memory) {

@@ -13,7 +13,9 @@ import {TickMath} from "./libraries/TickMath.sol";
 /// @title Augrin CallLog
 /// @notice Direction calls on Coinbase tokenized stocks, committed while the Chainlink feed is held (market
 /// closed) and settled by anyone from the feed's first update at or after a stated time. Also exposes the
-/// weekend gap (pool TWAP vs feed) to any contract. Holds no funds and has no admin: markets are fixed here.
+/// weekend gap (pool TWAP vs feed) to any contract. Holds no funds. Markets are append-only: once added, a
+/// market's token, pool and feed can never change or be removed, so no call can be re-pointed after the fact.
+/// One `adder` address may append new markets (every addition is an event) and can renounce that role.
 contract CallLog is ICallLog {
     using SafeCastLib for uint256;
     using SafeCastLib for int256;
@@ -28,6 +30,8 @@ contract CallLog is ICallLog {
     uint256 public constant override VOID_AFTER = 14 days;
 
     IOnchainRegistry public immutable registry;
+    /// @notice The only address that can append markets; address(0) once renounced.
+    address public override adder;
 
     string[] internal _tickers;
     Market[] internal _markets;
@@ -35,16 +39,27 @@ contract CallLog is ICallLog {
     mapping(bytes32 => uint256) internal _idPlusOne;
     Call[] internal _calls;
 
-    constructor(IOnchainRegistry registry_, MarketInput[] memory inputs) {
+    constructor(IOnchainRegistry registry_, address adder_, MarketInput[] memory inputs) {
         if (address(registry_) == address(0)) revert ZeroRegistry();
-        if (inputs.length == 0 || inputs.length > type(uint8).max) revert LengthMismatch();
         registry = registry_;
+        adder = adder_;
         for (uint256 i = 0; i < inputs.length; i++) {
-            _addMarket(i, inputs[i]);
+            _addMarket(inputs[i]);
         }
     }
 
     // ---------- markets ----------
+
+    function addMarket(MarketInput calldata input) external override returns (uint8) {
+        if (msg.sender != adder) revert NotAdder(msg.sender);
+        return _addMarket(input);
+    }
+
+    function renounceAdder() external override {
+        if (msg.sender != adder) revert NotAdder(msg.sender);
+        adder = address(0);
+        emit AdderRenounced(msg.sender);
+    }
 
     function marketCount() external view override returns (uint256) {
         return _markets.length;
@@ -123,7 +138,9 @@ contract CallLog is ICallLog {
 
     // ---------- internals ----------
 
-    function _addMarket(uint256 index, MarketInput memory input) private {
+    function _addMarket(MarketInput memory input) private returns (uint8 id) {
+        uint256 index = _markets.length;
+        if (index >= type(uint8).max) revert MarketLimit();
         bytes32 key = keccak256(bytes(input.ticker));
         if (bytes(input.ticker).length == 0 || _idPlusOne[key] != 0) revert BadMarket(index);
         address token0 = ISlipstreamPool(input.pool).token0();
@@ -146,6 +163,8 @@ contract CallLog is ICallLog {
                 feedDecimals
             )
         );
+        id = uint8(index);
+        emit MarketAdded(id, input.ticker, input.token, input.pool, input.feed);
     }
 
     function _gapInfo(Market memory m) private view returns (GapInfo memory info) {

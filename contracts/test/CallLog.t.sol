@@ -34,6 +34,7 @@ contract CallLogTest is Test {
 
     address internal alice = makeAddr("alice");
     address internal bob = makeAddr("bob");
+    address internal adder = makeAddr("adder");
 
     function setUp() public {
         vm.warp(FRIDAY);
@@ -82,7 +83,7 @@ contract CallLogTest is Test {
         ICallLog.MarketInput[] memory inputs = new ICallLog.MarketInput[](1);
         inputs[0] = ICallLog.MarketInput("NVDA", address(nvda), 19, address(nvdaPool), address(nvdaFeed));
         vm.expectRevert(abi.encodeWithSelector(ICallLog.BadMarket.selector, 0));
-        new CallLog(registry, inputs);
+        new CallLog(registry, adder, inputs);
     }
 
     function test_constructorRejectsPoolWithoutToken() public {
@@ -105,9 +106,111 @@ contract CallLogTest is Test {
         _deploy(_tickers(""), _addrs(address(nvda)), _addrs(address(nvdaPool)), _addrs(address(nvdaFeed)));
     }
 
-    function test_constructorRejectsNoMarkets() public {
-        vm.expectRevert(ICallLog.LengthMismatch.selector);
-        _deploy(new string[](0), new address[](0), new address[](0), new address[](0));
+    function test_constructorAllowsNoMarkets() public {
+        CallLog empty = _deploy(new string[](0), new address[](0), new address[](0), new address[](0));
+        assertEq(empty.marketCount(), 0);
+    }
+
+    function test_constructorEmitsMarketAdded() public {
+        vm.expectEmit();
+        emit ICallLog.MarketAdded(0, "NVDA", address(nvda), address(nvdaPool), address(nvdaFeed));
+        _deploy(_tickers("NVDA"), _addrs(address(nvda)), _addrs(address(nvdaPool)), _addrs(address(nvdaFeed)));
+    }
+
+    // ---------- adding markets ----------
+
+    function test_adderAddsMarket() public {
+        MockToken tsla = new MockToken(8);
+        MockPool tslaPool = new MockPool(address(usdc), address(tsla), NVDA_TICK);
+        MockFeed tslaFeed = new MockFeed(8);
+        tslaFeed.push(FRIDAY_PRICE, FRIDAY);
+        registry.set(address(tsla), 1e18, false);
+
+        vm.expectEmit(address(callLog));
+        emit ICallLog.MarketAdded(2, "TSLA", address(tsla), address(tslaPool), address(tslaFeed));
+        vm.prank(adder);
+        uint8 id = callLog.addMarket(
+            ICallLog.MarketInput("TSLA", address(tsla), 8, address(tslaPool), address(tslaFeed))
+        );
+
+        assertEq(id, 2);
+        assertEq(callLog.marketCount(), 3);
+        assertEq(callLog.marketId("TSLA"), 2);
+        assertEq(callLog.gap("TSLA"), callLog.gap("NVDA"));
+        vm.prank(alice);
+        uint256 callId = callLog.commitCall("TSLA", ICallLog.Direction.Up, REASON, MONDAY_OPEN);
+        assertEq(callLog.getCall(callId).marketId, 2);
+    }
+
+    function test_addingAMarketLeavesExistingCallsAlone() public {
+        uint256 id = _commit(ICallLog.Direction.Up);
+        (, ICallLog.Market memory before) = callLog.market(0);
+        vm.prank(adder);
+        callLog.addMarket(
+            ICallLog.MarketInput("NVDA2", address(nvda), 8, address(nvdaPool), address(aaplFeed))
+        );
+        (, ICallLog.Market memory afterAdd) = callLog.market(0);
+        assertEq(afterAdd.feed, before.feed);
+        assertEq(afterAdd.pool, before.pool);
+        assertEq(callLog.getCall(id).marketId, 0);
+    }
+
+    function test_onlyAdderAddsMarkets() public {
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.NotAdder.selector, alice));
+        vm.prank(alice);
+        callLog.addMarket(
+            ICallLog.MarketInput("TSLA", address(nvda), 8, address(nvdaPool), address(nvdaFeed))
+        );
+    }
+
+    function test_addMarketRejectsTakenTicker() public {
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.BadMarket.selector, 2));
+        vm.prank(adder);
+        callLog.addMarket(
+            ICallLog.MarketInput("NVDA", address(nvda), 8, address(nvdaPool), address(aaplFeed))
+        );
+    }
+
+    function test_renounceAdder() public {
+        assertEq(callLog.adder(), adder);
+        vm.expectEmit(address(callLog));
+        emit ICallLog.AdderRenounced(adder);
+        vm.prank(adder);
+        callLog.renounceAdder();
+        assertEq(callLog.adder(), address(0));
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.NotAdder.selector, adder));
+        vm.prank(adder);
+        callLog.addMarket(
+            ICallLog.MarketInput("TSLA", address(nvda), 8, address(nvdaPool), address(nvdaFeed))
+        );
+    }
+
+    function test_onlyAdderRenounces() public {
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.NotAdder.selector, bob));
+        vm.prank(bob);
+        callLog.renounceAdder();
+    }
+
+    function test_deployWithoutAdderIsClosed() public {
+        ICallLog.MarketInput[] memory inputs = new ICallLog.MarketInput[](1);
+        inputs[0] = ICallLog.MarketInput("NVDA", address(nvda), 8, address(nvdaPool), address(nvdaFeed));
+        CallLog closed = new CallLog(registry, address(0), inputs);
+        assertEq(closed.adder(), address(0));
+        vm.expectRevert(abi.encodeWithSelector(ICallLog.NotAdder.selector, address(this)));
+        closed.addMarket(inputs[0]);
+    }
+
+    function test_marketLimit() public {
+        vm.startPrank(adder);
+        for (uint256 i = 2; i < 255; i++) {
+            callLog.addMarket(
+                ICallLog.MarketInput(vm.toString(i), address(nvda), 8, address(nvdaPool), address(nvdaFeed))
+            );
+        }
+        assertEq(callLog.marketCount(), 255);
+        vm.expectRevert(ICallLog.MarketLimit.selector);
+        callLog.addMarket(ICallLog.MarketInput("X", address(nvda), 8, address(nvdaPool), address(nvdaFeed)));
+        vm.stopPrank();
     }
 
     function test_constructorRejectsFeedWithTooManyDecimals() public {
@@ -118,7 +221,7 @@ contract CallLogTest is Test {
 
     function test_constructorRejectsZeroRegistry() public {
         vm.expectRevert(ICallLog.ZeroRegistry.selector);
-        new CallLog(MockRegistry(address(0)), new ICallLog.MarketInput[](1));
+        new CallLog(MockRegistry(address(0)), adder, new ICallLog.MarketInput[](1));
     }
 
     function test_unknownTicker() public {
@@ -506,7 +609,7 @@ contract CallLogTest is Test {
         for (uint256 i = 0; i < tickers.length; i++) {
             inputs[i] = ICallLog.MarketInput(tickers[i], tokens[i], 8, pools[i], feeds[i]);
         }
-        return new CallLog(registry, inputs);
+        return new CallLog(registry, adder, inputs);
     }
 
     function _tickers(string memory a) internal pure returns (string[] memory out) {
