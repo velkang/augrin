@@ -82,3 +82,6 @@ export const EXPLAIN_CLAIM_WINDOW_SECONDS = 600
 export const OPENAI_BASE_URL = 'https://api.openai.com/v1'
 /** Keeps reasoning short so the output cap leaves room for the JSON answer. */
 export const OPENAI_REASONING_EFFORT = 'low'
+/** A cited headline needs a verbatim phrase from it at least this long (after trimming), so one name can't count as support. */
+export const QUOTE_MIN_CHARS = 12
+export const QUOTE_MAX_CHARS = 200

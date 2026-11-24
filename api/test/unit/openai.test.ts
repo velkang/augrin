@@ -9,7 +9,7 @@ describe('requestStructured', () => {
   it('posts to the Responses API and returns the output text', async () => {
     const fetcher = vi.fn(async () => new Response(JSON.stringify(fixture)))
     const out = await requestStructured({ ...input, fetcher })
-    expect(JSON.parse(out.text).sources).toEqual([1, 2])
+    expect(JSON.parse(out.text).evidence.map((e: { ref: number }) => e.ref)).toEqual([1, 2])
     expect(out.usage).toEqual({ inputTokens: 612, outputTokens: 88 })
     const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('https://api.openai.test/v1/responses')

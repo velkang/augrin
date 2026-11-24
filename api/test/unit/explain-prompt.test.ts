@@ -34,41 +34,73 @@ describe('buildPrompt', () => {
 })
 
 describe('EXPLANATION_SCHEMA', () => {
-  it('asks for exactly three bullets, cited sources, a confidence and a no-news flag', () => {
-    expect(EXPLANATION_SCHEMA.schema.required).toEqual(['bullets', 'sources', 'confidence', 'no_clear_news'])
+  it('asks for exactly three bullets, quoted evidence, a confidence and a no-news flag', () => {
+    expect(EXPLANATION_SCHEMA.schema.required).toEqual(['bullets', 'evidence', 'confidence', 'no_clear_news'])
     expect(EXPLANATION_SCHEMA.schema.properties.bullets).toMatchObject({ minItems: 3, maxItems: 3 })
+    expect(EXPLANATION_SCHEMA.schema.properties.evidence.items).toMatchObject({ required: ['ref', 'quote'], additionalProperties: false })
     expect(EXPLANATION_SCHEMA.strict).toBe(true)
+  })
+
+  it('tells the model to quote the headline it cites', () => {
+    expect(buildPrompt(context, news).system).toMatch(/exact phrase/i)
   })
 })
 
 describe('checkExplanation', () => {
-  const ok = { bullets: ['A big order lifts the price [1].', 'Asian chip stocks fell [2].', 'Flows are mixed.'], sources: [1, 2], confidence: 'medium', no_clear_news: false }
+  const ok = {
+    bullets: ['A big order lifts the price [1].', 'Asian chip stocks fell [2].', 'Flows are mixed.'],
+    evidence: [{ ref: 1, quote: 'large AI order' }, { ref: 2, quote: 'chip stocks slide' }],
+    confidence: 'medium',
+    no_clear_news: false,
+  }
+  const check = (raw: unknown) => checkExplanation(JSON.stringify(raw), news)
+  const noNews = { noClearNews: true, bullets: [NO_CLEAR_NEWS], sources: [], confidence: 'low' }
 
-  it('keeps cited sources that exist in the input and maps them to the headlines', () => {
-    const out = checkExplanation(JSON.stringify(ok), news)
+  it('keeps cited headlines whose quote appears in them, with the quote', () => {
+    const out = check(ok)
     expect(out).toMatchObject({ noClearNews: false, confidence: 'medium', bullets: ok.bullets })
-    expect(out.sources.map((s) => [s.ref, s.id])).toEqual([[1, 11], [2, 12]])
+    expect(out.sources.map((s) => [s.ref, s.id, s.quote])).toEqual([[1, 11, 'large AI order'], [2, 12, 'chip stocks slide']])
   })
 
-  it('drops sources that were not in the input', () => {
-    const out = checkExplanation(JSON.stringify({ ...ok, sources: [2, 7] }), news)
-    expect(out.sources.map((s) => s.id)).toEqual([12])
+  it('matches quotes against the summary too, ignoring case, spacing and curly quotes', () => {
+    const withSummary = [{ ...news[0], summary: 'Nvidia’s  biggest order this year.' }, news[1]]
+    const out = checkExplanation(JSON.stringify({ ...ok, evidence: [{ ref: 1, quote: "NVIDIA'S BIGGEST ORDER" }, ok.evidence[1]] }), withSummary)
+    expect(out.sources.map((s) => s.id)).toEqual([11, 12])
   })
 
-  it('falls back to "no clear news" when nothing valid is cited or the model says so', () => {
-    for (const raw of [{ ...ok, sources: [9] }, { ...ok, no_clear_news: true }]) {
-      const out = checkExplanation(JSON.stringify(raw), news)
-      expect(out).toEqual({ noClearNews: true, bullets: [NO_CLEAR_NEWS], sources: [], confidence: 'low' })
-    }
+  it('reads a combined citation like [1, 2]', () => {
+    expect(check({ ...ok, bullets: ['Order news and an Asian sell-off [1, 2].', 'b', 'c'] }).sources.map((s) => s.ref)).toEqual([1, 2])
+  })
+
+  it('drops evidence that no bullet cites', () => {
+    const out = check({ ...ok, bullets: ['A big order lifts the price [1].', 'b', 'c'] })
+    expect(out.sources.map((s) => s.ref)).toEqual([1])
+  })
+
+  it('says "no clear news" when a bullet cites a headline without a matching quote', () => {
+    expect(check({ ...ok, evidence: [ok.evidence[0], { ref: 2, quote: 'an SEC probe into Nvidia' }] })).toEqual(noNews)
+    expect(check({ ...ok, evidence: [ok.evidence[0]] })).toEqual(noNews)
+    expect(check({ ...ok, evidence: [ok.evidence[0], { ref: 2, quote: 'Asia' }] })).toEqual(noNews)
+  })
+
+  it('says "no clear news" when a bullet cites a number that is not in the input', () => {
+    expect(check({ ...ok, bullets: ['A big order [1].', 'Something else [7].', 'c'], evidence: [...ok.evidence, { ref: 7, quote: 'large AI order' }] })).toEqual(noNews)
+  })
+
+  it('says "no clear news" when nothing is cited or the model says so', () => {
+    expect(check({ ...ok, bullets: ['a', 'b', 'c'] })).toEqual(noNews)
+    expect(check({ ...ok, no_clear_news: true })).toEqual(noNews)
     expect(NO_CLEAR_NEWS).toBe('No clear news, likely flow-driven.')
   })
 
   it('rejects malformed output and banned wording', () => {
     expect(() => checkExplanation('not json', news)).toThrow('explanation: not JSON')
-    expect(() => checkExplanation(JSON.stringify({ ...ok, bullets: ['one'] }), news)).toThrow('explanation: malformed')
-    expect(() => checkExplanation(JSON.stringify({ ...ok, confidence: 'very' }), news)).toThrow('explanation: malformed')
-    expect(() => checkExplanation(JSON.stringify({ ...ok, bullets: ['Our agent thinks so [1].', 'b', 'c'] }), news)).toThrow('explanation: banned wording')
-    expect(() => checkExplanation(JSON.stringify({ ...ok, bullets: ['NVDA will double, buy now [1].', 'b', 'c'] }), news)).toThrow('explanation: banned wording')
-    expect(() => checkExplanation(JSON.stringify({ ...ok, bullets: ['x'.repeat(301), 'b', 'c'] }), news)).toThrow('explanation: malformed')
+    expect(() => check({ ...ok, bullets: ['one'] })).toThrow('explanation: malformed')
+    expect(() => check({ ...ok, confidence: 'very' })).toThrow('explanation: malformed')
+    expect(() => check({ ...ok, evidence: [{ ref: 1 }] })).toThrow('explanation: malformed')
+    expect(() => check({ ...ok, evidence: [{ ref: 1.5, quote: 'large AI order' }] })).toThrow('explanation: malformed')
+    expect(() => check({ ...ok, bullets: ['Our agent thinks so [1].', 'b', 'c'] })).toThrow('explanation: banned wording')
+    expect(() => check({ ...ok, bullets: ['NVDA will double, buy now [1].', 'b', 'c'] })).toThrow('explanation: banned wording')
+    expect(() => check({ ...ok, bullets: ['x'.repeat(301), 'b', 'c'] })).toThrow('explanation: malformed')
   })
 })
