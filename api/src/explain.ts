@@ -48,7 +48,7 @@ async function generate({ env, keys, row, trigger, move1h, nowMs }: GenerateInpu
   const context = { ...row, move1h, btcUsd, nowMs }
   const { system, user } = buildPrompt(context, news)
   const out = await requestStructured({ apiKey: keys.openai, baseUrl: OPENAI_BASE_URL, model: OPENAI_MODEL, system, user, format: EXPLANATION_SCHEMA })
-  const explanation = { ...checkExplanation(out.text, news), ticker: row.ticker, createdAt: nowMs, trigger, gap: row.gap }
+  const explanation = { ...checkExplanation(out.text, news, row.gap), ticker: row.ticker, createdAt: nowMs, trigger, gap: row.gap }
   await insertExplanation(env.DB, { ...explanation, move1h, model: OPENAI_MODEL, inputTokens: out.usage.inputTokens, outputTokens: out.usage.outputTokens })
   return explanation
 }

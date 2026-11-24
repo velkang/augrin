@@ -1,4 +1,4 @@
-import { BULLET_MAX_CHARS, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS } from './config'
+import { BULLET_MAX_CHARS, FLAT_THRESHOLD, QUOTE_MAX_CHARS, QUOTE_MIN_CHARS } from './config'
 import { formatEt } from './calendar'
 import type { NewsItem } from './news'
 
@@ -80,12 +80,26 @@ const SYSTEM = [
 const usd = (n: number | null): string => (n === null ? 'unknown' : `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
 const pct = (n: number | null): string => (n === null ? 'unknown' : `${n >= 0 ? '+' : ''}${(n * 100).toFixed(2)}%`)
 
+type Side = 'above' | 'below'
+
+/** Which side of the oracle price Base is on, or null when the gap is unknown or flat (as on the board). */
+const sideOf = (gap: number | null | undefined): Side | null =>
+  gap === null || gap === undefined || Math.abs(gap) < FLAT_THRESHOLD ? null : gap > 0 ? 'above' : 'below'
+
+const sideLine = (gap: number | null): string[] => {
+  if (gap === null) return []
+  const side = sideOf(gap)
+  if (side === null) return ['Base is about level with the last oracle price.']
+  return [side === 'above' ? 'Base is above the last oracle price (a premium).' : 'Base is below the last oracle price (a discount).']
+}
+
 function contextLines(c: PriceContext): string[] {
   const oracleTime = c.oracleLabel.replace('last oracle price · ', '')
   return [
     `Stock: ${c.ticker} (token ${c.ticker}c on Base). Now: ${formatEt(c.nowMs)}.`,
     `Base price ${usd(c.poolPrice)} vs last oracle price ${usd(c.feedPrice)} (${oracleTime}).`,
     `Gap: ${pct(c.gap)}. Move in the last hour: ${pct(c.move1h)}.`,
+    ...sideLine(c.gap),
     `Pool depth: ${usd(c.depthUsd)}. 24 h volume: ${usd(c.volume24hUsd)}.`,
     ...(c.btcUsd === null ? [] : [`BTC: ${usd(c.btcUsd)} (MSTR holds bitcoin).`]),
   ]
@@ -134,6 +148,20 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** Wording that places Base on one side of the oracle price, e.g. "below its last oracle price" or "a discount". */
+const SAYS: Record<Side, RegExp> = {
+  above: /\b(above|higher than|more than)\s+(its|the)\s+(last\s+)?oracle\b|\ba premium\b/i,
+  below: /\b(below|under|beneath|lower than|less than)\s+(its|the)\s+(last\s+)?oracle\b|\ba discount\b/i,
+}
+
+/** True when a bullet puts Base on the other side of the oracle price from the actual gap. */
+function contradictsGap(bullets: readonly string[], gap: number | null | undefined): boolean {
+  const side = sideOf(gap)
+  if (side === null) return false
+  const wrong = SAYS[side === 'above' ? 'below' : 'above']
+  return bullets.some((b) => wrong.test(b))
+}
+
 const noClearNews: Explanation = { noClearNews: true, bullets: [NO_CLEAR_NEWS], sources: [], confidence: 'low' }
 
 /** Lower case, straight quotes, single spaces: so a copied phrase still matches. */
@@ -162,14 +190,16 @@ function verifiedSource(ref: number, evidence: readonly RawEvidence[], news: rea
 /**
  * Validates the model's JSON. Every number a bullet cites must be an input headline with a verbatim quote from it;
  * if any isn't, if nothing is cited, or if the model says so, the result is "no clear news". Evidence no bullet cites
- * is dropped. Throws on malformed output or banned wording.
+ * is dropped. Throws on malformed output, banned wording, or a bullet that puts Base on the wrong side of the oracle
+ * price (skipped when the gap is unknown or flat, or the answer is "no clear news" anyway).
  */
-export function checkExplanation(text: string, news: readonly NewsItem[]): Explanation {
+export function checkExplanation(text: string, news: readonly NewsItem[], gap?: number | null): Explanation {
   const parsed = parseJson(text)
   if (!isRaw(parsed)) throw new Error('explanation: malformed')
   if (parsed.bullets.some((b) => BANNED.test(b))) throw new Error('explanation: banned wording')
   const refs = citedRefs(parsed.bullets)
   if (parsed.no_clear_news || refs.length === 0) return noClearNews
+  if (contradictsGap(parsed.bullets, gap)) throw new Error('explanation: wrong gap direction')
   const sources = refs.map((ref) => verifiedSource(ref, parsed.evidence, news))
   if (sources.some((s) => s === null)) return noClearNews
   return { bullets: parsed.bullets, sources: sources as ExplanationSource[], confidence: parsed.confidence, noClearNews: false }

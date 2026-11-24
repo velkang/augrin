@@ -24,6 +24,13 @@ describe('buildPrompt', () => {
     expect(`${system}${user}`).not.toMatch(/agent|prediction market/i)
   })
 
+  it('spells out which side of the oracle price Base is on', () => {
+    expect(buildPrompt(context, news).user).toContain('Base is above the last oracle price (a premium).')
+    expect(buildPrompt({ ...context, gap: -0.02 }, news).user).toContain('Base is below the last oracle price (a discount).')
+    expect(buildPrompt({ ...context, gap: 0.0001 }, news).user).toContain('Base is about level with the last oracle price.')
+    expect(buildPrompt({ ...context, gap: null }, news).user).not.toMatch(/Base is (above|below|about level)/)
+  })
+
   it('adds the BTC price for MSTR', () => {
     expect(buildPrompt({ ...context, ticker: 'MSTR', btcUsd: 97_123.45 }, news).user).toContain('BTC: $97,123.45')
   })
@@ -91,6 +98,36 @@ describe('checkExplanation', () => {
     expect(check({ ...ok, bullets: ['a', 'b', 'c'] })).toEqual(noNews)
     expect(check({ ...ok, no_clear_news: true })).toEqual(noNews)
     expect(NO_CLEAR_NEWS).toBe('No clear news, likely flow-driven.')
+  })
+
+  describe('gap direction', () => {
+    const say = (first: string) => JSON.stringify({ ...ok, bullets: [first, ...ok.bullets.slice(1)] })
+    const premium = 0.0187
+
+    it('rejects a bullet that puts Base on the wrong side of the oracle price', () => {
+      for (const wrong of ['NVDAc trades below its last oracle price [1].', 'The token is lower than the oracle price [1].', 'Base shows a discount to Wall Street [1].', 'News could pull NVDAc under the oracle price [1].']) {
+        expect(() => checkExplanation(say(wrong), news, premium)).toThrow('explanation: wrong gap direction')
+      }
+      expect(() => checkExplanation(say('NVDAc sits above the last oracle price [1].'), news, -premium)).toThrow('explanation: wrong gap direction')
+      expect(() => checkExplanation(say('Buyers pay a premium on Base [1].'), news, -premium)).toThrow('explanation: wrong gap direction')
+    })
+
+    it('accepts bullets on the right side, or that say nothing about the side', () => {
+      expect(checkExplanation(say('NVDAc trades above its last oracle price [1].'), news, premium).noClearNews).toBe(false)
+      expect(checkExplanation(say('The token is at a discount to the oracle price [1].'), news, -premium).noClearNews).toBe(false)
+      expect(checkExplanation(say('Shares fell below $130 on Friday [1].'), news, premium).noClearNews).toBe(false)
+    })
+
+    it('does not fail an answer that becomes "no clear news" anyway', () => {
+      const raw = { ...ok, bullets: ['NVDAc trades below its last oracle price.', 'b', 'c'], no_clear_news: true }
+      expect(checkExplanation(JSON.stringify(raw), news, premium).noClearNews).toBe(true)
+    })
+
+    it('skips the check when the gap is flat or unknown', () => {
+      expect(checkExplanation(say('NVDAc trades below its last oracle price [1].'), news, 0.0003).noClearNews).toBe(false)
+      expect(checkExplanation(say('NVDAc trades below its last oracle price [1].'), news, null).noClearNews).toBe(false)
+      expect(checkExplanation(say('NVDAc trades below its last oracle price [1].'), news).noClearNews).toBe(false)
+    })
   })
 
   it('rejects malformed output and banned wording', () => {
