@@ -1,0 +1,58 @@
+import { OPENAI_TIMEOUT_MS } from './config'
+import type { HttpFetcher } from './news'
+
+export interface StructuredInput {
+  /** OpenAI key (Worker secret OPENAI_API_KEY). Never put in errors or logs. */
+  readonly apiKey: string
+  /** e.g. the AI Gateway's .../openai base URL. */
+  readonly baseUrl: string
+  readonly model: string
+  readonly system: string
+  readonly user: string
+  /** A Structured Outputs `text.format` object. */
+  readonly format: unknown
+  readonly fetcher?: HttpFetcher
+}
+
+export interface StructuredOutput {
+  readonly text: string
+  readonly usage: { readonly inputTokens: number; readonly outputTokens: number }
+}
+
+interface ContentPart {
+  readonly type?: string
+  readonly text?: unknown
+}
+
+interface ResponsesReply {
+  readonly status?: string
+  readonly output?: readonly { readonly type?: string; readonly content?: readonly ContentPart[] }[]
+  readonly usage?: { readonly input_tokens?: number; readonly output_tokens?: number }
+}
+
+function outputText(reply: ResponsesReply): string {
+  const parts = (reply.output ?? []).filter((o) => o.type === 'message').flatMap((o) => o.content ?? [])
+  if (parts.some((p) => p.type === 'refusal')) throw new Error('OpenAI refused')
+  const text = parts.find((p) => p.type === 'output_text' && typeof p.text === 'string')?.text
+  if (typeof text !== 'string') throw new Error('OpenAI returned no text')
+  return text
+}
+
+/** One Responses API call with Structured Outputs. */
+export async function requestStructured({ apiKey, baseUrl, model, system, user, format, fetcher = (u, i) => fetch(u, i) }: StructuredInput): Promise<StructuredOutput> {
+  const res = await fetcher(`${baseUrl}/responses`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({ model, input: [{ role: 'system', content: system }, { role: 'user', content: user }], text: { format } }),
+    signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
+  })
+  if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`)
+  const reply = (await res.json().catch(() => {
+    throw new Error('OpenAI returned non-JSON')
+  })) as ResponsesReply
+  if (reply.status !== 'completed') throw new Error('OpenAI answer incomplete')
+  return {
+    text: outputText(reply),
+    usage: { inputTokens: reply.usage?.input_tokens ?? 0, outputTokens: reply.usage?.output_tokens ?? 0 },
+  }
+}

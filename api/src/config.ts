@@ -56,3 +56,21 @@ export const BLOCKS_PER_MINUTE = BLOCKS_PER_SECOND * 60
 export const MAX_LOG_BLOCKS = 9_000
 /** 24 h volume is shown only if the recorded logs cover at least this share of the day's blocks. */
 export const MIN_VOLUME_COVERAGE = 0.9
+
+/** AI explanations (spec §5). Never called an "agent"; no "prediction market" wording. */
+export const EXPLAIN_GAP_THRESHOLD = 0.015
+export const EXPLAIN_MOVE_THRESHOLD = 0.01
+/** A stored explanation is reused this long, unless the gap moved by more than EXPLAIN_REGAP since. */
+export const EXPLANATION_FRESH_MINUTES = 120
+export const EXPLAIN_REGAP = 0.005
+export const NEWS_LOOKBACK_HOURS = 72
+export const NEWS_MAX_ITEMS = 8
+export const NEWS_SUMMARY_CHARS = 280
+export const FINNHUB_NEWS_URL = 'https://finnhub.io/api/v1/company-news'
+export const COINBASE_BTC_SPOT_URL = 'https://api.coinbase.com/v2/prices/BTC-USD/spot'
+export const EXTERNAL_TIMEOUT_MS = 6_000
+/** Day 1 check: gpt-6-luna, $0.10 / $0.50 per 1M tokens, Structured Outputs on the Responses API. */
+export const OPENAI_MODEL = 'gpt-6-luna'
+export const OPENAI_TIMEOUT_MS = 25_000
+/** Cloudflare AI Gateway "augrin" (caching, rate limit, logs, spending cap) in front of OpenAI. */
+export const AI_GATEWAY_OPENAI_URL = 'https://gateway.ai.cloudflare.com/v1/05f36ce4a6693c63b75ff28763df9070/augrin/openai'

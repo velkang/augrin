@@ -1,0 +1,22 @@
+{
+  "id": "resp_fixture_1",
+  "object": "response",
+  "status": "completed",
+  "model": "gpt-6-luna",
+  "output": [
+    {
+      "type": "message",
+      "id": "msg_fixture_1",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "annotations": [],
+          "text": "{\"bullets\":[\"A large AI order reported on Sunday points to higher demand [1].\",\"Asian chip stocks fell overnight, which tempers the move [2].\",\"Weekend trading on Base is thinner than on Wall Street, so moves can overshoot.\"],\"sources\":[1,2],\"confidence\":\"medium\",\"no_clear_news\":false}"
+        }
+      ]
+    }
+  ],
+  "usage": { "input_tokens": 612, "output_tokens": 88, "total_tokens": 700 }
+}

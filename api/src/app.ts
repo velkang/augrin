@@ -3,6 +3,9 @@ import { readHealth, readLatestSnapshots } from './snapshots'
 import { API_CACHE_SECONDS, HISTORY_MAX_HOURS } from './config'
 import { getBoard } from './board'
 import { buildTickerPage } from './ticker'
+import { explainTicker } from './explain'
+import { TICKER_BY_NAME } from './tickers'
+import { bucketOf, cached } from './edge-cache'
 import { readRecentRuns } from './run-log'
 import { readLatestGaps } from './latest-gaps'
 
@@ -41,6 +44,15 @@ api.get('/tickers/:ticker', async (c) => {
   const page = await buildTickerPage(c.env, c.req.param('ticker'), Date.now(), hours)
   if (!page) return c.json({ success: false, error: 'Unknown ticker' }, 404)
   return c.json({ success: true, data: page })
+})
+
+/** Cached per ticker and minute, so a burst of viewers triggers at most one generation. */
+api.get('/tickers/:ticker/explanation', async (c) => {
+  const config = TICKER_BY_NAME.get(c.req.param('ticker').toUpperCase())
+  if (!config) return c.json({ success: false, error: 'Unknown ticker' }, 404)
+  const nowMs = Date.now()
+  const view = await cached(`explain:${config.ticker}:${bucketOf(nowMs, 60)}`, 60, () => explainTicker(c.env, config.ticker, nowMs))
+  return c.json({ success: true, data: view })
 })
 
 api.get('/runs', async (c) => c.json({ success: true, data: await readRecentRuns(c.env.DB) }))
