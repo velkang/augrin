@@ -85,3 +85,32 @@ export const OPENAI_REASONING_EFFORT = 'low'
 /** A cited headline needs a verbatim phrase from it at least this long (after trimming), so one name can't count as support. */
 export const QUOTE_MIN_CHARS = 12
 export const QUOTE_MAX_CHARS = 200
+
+/**
+ * Calls and keeper (spec §6, Day 5). The keeper commits once in this window, before the 24/5 feeds restart at
+ * Sun 20:00 ET, and resolves after the open. CallLog's own limits (MIN_HELD 12 h, MIN_LEAD 6 h) are mirrored here.
+ */
+export const COMMIT_WINDOW_START_MINUTE = 19 * 60 + 30
+export const COMMIT_WINDOW_END_MINUTE = 19 * 60 + 55
+export const CALL_MIN_HELD_SECONDS = 12 * 3600
+export const CALL_MIN_LEAD_SECONDS = 6 * 3600
+export const CALL_RULE_TEXT = '|onchain gap| >= 1% on Sunday 19:30 ET'
+/** The keeper's own Cron Trigger (separate from the minute recorder, so it gets its own CPU budget). */
+export const KEEPER_CRON = '*/2 * * * *'
+/** An unmined keeper tx older than this is replaced (same nonce, higher fee). Base confirms in seconds. */
+export const KEEPER_TX_STALE_MS = 4 * 60_000
+/** Sends (first try, replacements and retries after a revert) allowed per window: bounds what a lying RPC can burn. */
+export const KEEPER_MAX_SENDS = 3
+/** Fee and gas caps per keeper tx (Base fees are ~0.01 gwei): at most 0.0003 ETH, whatever an RPC reports. */
+export const KEEPER_MAX_FEE_PER_GAS = 100_000_000n
+export const KEEPER_MAX_GAS = 3_000_000n
+/** At most this many calls per resolve tx (bounds gas and the per-item simulations). */
+export const KEEPER_RESOLVE_BATCH = 20
+/** The indexer re-reads this many recent blocks each tick (30 s on Base), so a short reorg is picked up. */
+export const CALL_INDEX_REORG_BLOCKS = 150
+/** CallLog.VOID_AFTER: after this, a call can only be voided, so the keeper stops trying to resolve it. */
+export const CALL_VOID_AFTER_SECONDS = 14 * 86_400
+/** The track record changes a few times a week: cached a minute. */
+export const CALLS_CACHE_SECONDS = 60
+/** The pre-open read (spec §3) is the gap at this many minutes before the open (9:00 ET). Never a call. */
+export const PRE_OPEN_READ_MINUTES = 30

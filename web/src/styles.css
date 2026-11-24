@@ -160,3 +160,26 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-
 .explain-note { font-size: 12px; margin: 8px 0 0; }
 .cite { display: inline-block; min-width: 24px; min-height: 24px; line-height: 24px; margin-left: 2px; padding: 0 4px; border-radius: 6px; font-size: 11px; text-align: center; text-decoration: none; vertical-align: super; background: var(--flat-bg); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.topbar-links { margin-left: auto; display: flex; gap: 14px; font-size: 14px; }
+.topbar-links a { color: var(--muted); text-decoration: none; }
+.topbar-links a:hover { color: var(--text); }
+
+.call, .preopen { margin: 16px 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.call { box-shadow: inset 3px 0 0 var(--accent); }
+.call h2 { font-size: 13px; margin: 0; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.call-headline { font-size: 20px; font-weight: 700; margin: 6px 0; }
+.call-meta, .call-links, .preopen-note { font-size: 13px; margin: 4px 0; }
+.call-low { color: var(--accent); }
+.call-outcome { font-weight: 600; margin: 8px 0 4px; }
+.call-outcome .muted { font-weight: 400; }
+.preopen p { margin: 0 0 4px; }
+
+.record { margin: 0 0 16px; }
+.call-row { border-top: 1px solid var(--line); padding: 12px 14px; }
+.call-row:first-child { border-top: 0; }
+.call-row-main { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.call-row-main .row-ticker { text-decoration: none; }
+.call-row-outcome { margin-left: auto; font-weight: 600; }
+.call-row-sub { font-size: 12px; margin-top: 4px; }
+.call-row-sub a { color: var(--muted); }

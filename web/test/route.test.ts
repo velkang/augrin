@@ -9,6 +9,8 @@ describe('parseRoute', () => {
     expect(parseRoute('/t/')).toEqual({ page: 'not-found' })
     expect(parseRoute('/t/bad$')).toEqual({ page: 'not-found' })
     expect(parseRoute('/elsewhere')).toEqual({ page: 'not-found' })
+    expect(parseRoute('/calls')).toEqual({ page: 'calls' })
+    expect(parseRoute('/accuracy/')).toEqual({ page: 'accuracy' })
   })
   it('builds ticker links', () => {
     expect(tickerHref('NVDA')).toBe('/t/NVDA')

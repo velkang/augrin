@@ -67,6 +67,8 @@ export interface TickerPage {
   readonly row: BoardRow | null
   readonly history: readonly HistoryPoint[]
   readonly onchain: OnchainGap | null
+  readonly call: CallView | null
+  readonly preOpen: PreOpenRead | null
 }
 
 export interface ExplanationSource {
@@ -94,4 +96,54 @@ export interface ExplanationView {
   readonly trigger: 'gap' | 'move' | null
   readonly explanation: Explanation | null
   readonly note: string | null
+}
+
+export type CallOutcome = 'pending' | 'hit' | 'miss' | 'flat' | 'void'
+
+/** One call in CallLog, as /api/calls returns it. Times are unix seconds. */
+export interface CallView {
+  readonly callId: number
+  readonly ticker: string
+  readonly direction: 'up' | 'down'
+  readonly outcome: CallOutcome
+  readonly author: string
+  readonly isAugrin: boolean
+  readonly counted: boolean
+  readonly lowConfidence: boolean | null
+  readonly committedAt: number
+  readonly resolveAfter: number
+  readonly gapAtCommit: number
+  readonly refPrice: number
+  readonly refUpdatedAt: number
+  readonly resolvedPrice: number | null
+  readonly resolvedUpdatedAt: number | null
+  readonly resolver: string | null
+  readonly commitTx: string
+  readonly resolveTx: string | null
+  readonly reasonHash: string
+  readonly reason: string | null
+}
+
+export interface Tally {
+  readonly hit: number
+  readonly miss: number
+  readonly flat: number
+  readonly void: number
+  readonly pending: number
+  readonly hitRate: number | null
+}
+
+export interface TrackRecord {
+  readonly callLog: string
+  readonly keeper: string | null
+  readonly augrin: Tally
+  readonly calls: readonly CallView[]
+}
+
+export interface PreOpenRead {
+  readonly minuteTs: number
+  readonly poolPrice: number
+  readonly feedPrice: number
+  readonly gap: number
+  readonly label: string
 }

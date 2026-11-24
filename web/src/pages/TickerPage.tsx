@@ -3,6 +3,8 @@ import { Link } from '../components/Link'
 import { MarketBanner } from '../components/MarketBanner'
 import { PriceChart } from '../components/PriceChart'
 import { ExplanationCard } from '../components/ExplanationCard'
+import { CallCard, PreOpenCard } from '../components/CallCard'
+import { useNow } from '../hooks/use-now'
 import { usePolling } from '../hooks/use-polling'
 import { formatGap, formatPrice, formatUsdCompact } from '../lib/format'
 import type { BoardRow, OnchainGap, TickerPage as TickerData } from '../lib/types'
@@ -57,6 +59,7 @@ function Facts({ row, onchain, callLog, ticker, volumeCoverage }: FactsProps) {
 export function TickerPage({ ticker }: { readonly ticker: string }) {
   const { data, error } = usePolling<TickerData>(`/api/tickers/${encodeURIComponent(ticker)}`, REFRESH_MS)
   const row = data?.row ?? null
+  const nowMs = useNow(60_000)
   return (
     <>
       <p className="back">
@@ -78,6 +81,8 @@ export function TickerPage({ ticker }: { readonly ticker: string }) {
             )}
             <MarketBanner market={data.market} />
           </header>
+          <CallCard call={data.call ?? null} nowMs={nowMs} />
+          <PreOpenCard read={data.preOpen ?? null} />
           <PriceChart history={data.history} tone={formatGap(row?.gap ?? null).tone} />
           <ExplanationCard ticker={data.ticker} />
           {row && <Facts row={row} onchain={data.onchain} callLog={data.callLog} ticker={data.ticker} volumeCoverage={data.volumeCoverage} />}

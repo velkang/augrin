@@ -89,6 +89,12 @@ export function marketStatus(nowMs: number): MarketStatus {
   }
 }
 
+/** ET weekday (0 = Sunday) and minute of the day. */
+export const etClock = (ms: number): { readonly weekday: number; readonly minute: number } => {
+  const { weekday, minute } = etParts(ms)
+  return { weekday, minute }
+}
+
 const labelFormatter = new Intl.DateTimeFormat('en-US', { timeZone: MARKET_TIME_ZONE, weekday: 'short', hour: 'numeric', minute: '2-digit' })
 
 /** e.g. "Fri 3:59 PM ET". */

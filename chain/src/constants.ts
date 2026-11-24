@@ -12,6 +12,12 @@ export const ONCHAIN_REGISTRY: Address = '0x3f3E8cf41cdd3b1D118c16471aB0113DfDDd
 /** Augrin CallLog on Base: append-only markets, calls anyone can settle. Deployed 2026-11-23 (tx 0x51f2b2ca…2ec9). */
 export const CALL_LOG: Address = '0x64119CE44E3D806a361738107CF9d92783A9bff2'
 export const CALL_LOG_DEPLOY_BLOCK = 61_212_128
+/**
+ * Augrin's keeper (a hot wallet that only commits and resolves; it has no powers over CallLog). Its calls are
+ * "Augrin's calls" in the track record. Public address; the key is the Worker secret KEEPER_PRIVATE_KEY.
+ * null until the wallet is created.
+ */
+export const KEEPER_ADDRESS: Address | null = null
 
 export const USDC: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
 export const USDC_DECIMALS = 6

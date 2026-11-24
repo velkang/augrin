@@ -7,6 +7,7 @@ import { explainTicker } from './explain'
 import { TICKER_BY_NAME } from './tickers'
 import { readRecentRuns } from './run-log'
 import { readLatestGaps } from './latest-gaps'
+import { cachedTrackRecord } from './calls/track-record'
 
 export const api = new Hono<{ Bindings: Env }>().basePath('/api')
 
@@ -52,6 +53,9 @@ api.get('/tickers/:ticker/explanation', async (c) => {
   const view = await explainTicker(c.env, config.ticker, Date.now(), (p) => c.executionCtx.waitUntil(p))
   return c.json({ success: true, data: view })
 })
+
+/** Every call in CallLog (indexed), with Augrin's hit rate under its published rule. */
+api.get('/calls', async (c) => c.json({ success: true, data: await cachedTrackRecord(c.env.DB, Date.now()) }))
 
 api.get('/runs', async (c) => c.json({ success: true, data: await readRecentRuns(c.env.DB) }))
 

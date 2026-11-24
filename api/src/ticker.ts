@@ -9,6 +9,8 @@ import { readTickerHistory, type HistoryPoint } from './history'
 import { decodeGapInfo, encodeGapInfoCall, type OnchainGap } from './onchain-gap'
 import { callFirstAvailable } from './rpc-first'
 import { TICKER_BY_NAME } from './tickers'
+import { readPreOpen, type PreOpenRead } from './calls/pre-open'
+import { readTickerCall, type CallView } from './calls/track-record'
 
 export interface TickerPage {
   readonly ticker: string
@@ -21,6 +23,10 @@ export interface TickerPage {
   readonly history: readonly HistoryPoint[]
   /** CallLog.gapInfo(ticker) from Base (30-min TWAP vs feed); null when the read fails. */
   readonly onchain: OnchainGap | null
+  /** Augrin's latest call on this ticker (any weekend), or null. */
+  readonly call: CallView | null
+  /** The 9:00 ET gap on a trading day, labelled; never a call. */
+  readonly preOpen: PreOpenRead | null
 }
 
 async function readOnchainGap(env: Env, ticker: string, nowMs: number): Promise<OnchainGap | null> {
@@ -51,11 +57,13 @@ async function loadTickerPage(env: Env, ticker: string, symbol: string, nowMs: n
   const config = { ticker, symbol }
   const board = await getBoard(env.DB, nowMs)
   const sinceTs = sinceOf(board.market.sessionOpenMs, nowMs, hours)
-  const [history, onchain] = await Promise.all([
+  const [history, onchain, call, preOpen] = await Promise.all([
     cached(`history:${config.ticker}:${sinceTs}:${bucketOf(nowMs, BAR_CACHE_SECONDS)}`, BAR_CACHE_SECONDS, () =>
       readTickerHistory(env.DB, config.ticker, sinceTs),
     ),
     readOnchainGap(env, config.ticker, nowMs),
+    readTickerCall(env.DB, config.ticker),
+    readPreOpen(env.DB, config.ticker, board.market, nowMs),
   ])
   return {
     ticker: config.ticker,
@@ -67,6 +75,8 @@ async function loadTickerPage(env: Env, ticker: string, symbol: string, nowMs: n
     row: board.rows.find((r) => r.ticker === config.ticker) ?? null,
     history,
     onchain,
+    call,
+    preOpen,
   }
 }
 
