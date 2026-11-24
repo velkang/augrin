@@ -80,3 +80,5 @@ export const HEADLINE_MAX_CHARS = 200
 export const EXPLAIN_CLAIM_WINDOW_SECONDS = 600
 /** OpenAI called directly (no AI Gateway for now); the spending cap is set in the OpenAI project. */
 export const OPENAI_BASE_URL = 'https://api.openai.com/v1'
+/** Keeps reasoning short so the 400-token output cap leaves room for the JSON answer. */
+export const OPENAI_REASONING_EFFORT = 'low'

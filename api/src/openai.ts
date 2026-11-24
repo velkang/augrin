@@ -1,4 +1,4 @@
-import { OPENAI_MAX_OUTPUT_TOKENS, OPENAI_TIMEOUT_MS } from './config'
+import { OPENAI_MAX_OUTPUT_TOKENS, OPENAI_REASONING_EFFORT, OPENAI_TIMEOUT_MS } from './config'
 import type { HttpFetcher } from './news'
 
 export interface StructuredInput {
@@ -28,7 +28,7 @@ interface ResponsesReply {
   readonly status?: string
   readonly incomplete_details?: { readonly reason?: unknown } | null
   readonly output?: readonly { readonly type?: string; readonly content?: readonly ContentPart[] }[]
-  readonly usage?: { readonly input_tokens?: number; readonly output_tokens?: number }
+  readonly usage?: { readonly input_tokens?: number; readonly output_tokens?: number; readonly output_tokens_details?: { readonly reasoning_tokens?: number } }
 }
 
 function outputText(reply: ResponsesReply): string {
@@ -54,7 +54,7 @@ export async function requestStructured({ apiKey, baseUrl, model, system, user, 
   const res = await fetcher(`${baseUrl}/responses`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, input: [{ role: 'system', content: system }, { role: 'user', content: user }], text: { format }, max_output_tokens: OPENAI_MAX_OUTPUT_TOKENS }),
+    body: JSON.stringify({ model, input: [{ role: 'system', content: system }, { role: 'user', content: user }], text: { format }, max_output_tokens: OPENAI_MAX_OUTPUT_TOKENS, reasoning: { effort: OPENAI_REASONING_EFFORT } }),
     signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
   })
   if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}${await errorDetail(res)}`)
@@ -63,7 +63,8 @@ export async function requestStructured({ apiKey, baseUrl, model, system, user, 
   })) as ResponsesReply
   if (reply.status !== 'completed') {
     const reason = reply.incomplete_details?.reason
-    throw new Error(`OpenAI answer incomplete${typeof reason === 'string' ? `: ${reason.slice(0, 60)}` : ''}`)
+    const used = reply.usage?.output_tokens_details?.reasoning_tokens === undefined ? '' : ` (${reply.usage.output_tokens ?? 0} output tokens, ${reply.usage.output_tokens_details.reasoning_tokens} reasoning)`
+    throw new Error(`OpenAI answer incomplete${typeof reason === 'string' ? `: ${reason.slice(0, 60)}` : ''}${used}`)
   }
   return {
     text: outputText(reply),

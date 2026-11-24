@@ -19,6 +19,7 @@ describe('requestStructured', () => {
       input: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'usr' }],
       text: { format: EXPLANATION_SCHEMA },
       max_output_tokens: 400,
+      reasoning: { effort: 'low' },
     })
   })
 
@@ -36,6 +37,7 @@ describe('requestStructured', () => {
     await expect(call({ error: { message: 'rate limited', code: 'rate_limit_exceeded' } }, 429)).rejects.toThrow(/^OpenAI HTTP 429: rate limited \(rate_limit_exceeded\)$/)
     await expect(call({ ...fixture, status: 'incomplete' })).rejects.toThrow('OpenAI answer incomplete')
     await expect(call({ ...fixture, status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } })).rejects.toThrow(/^OpenAI answer incomplete: max_output_tokens$/)
+    await expect(call({ ...fixture, status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' }, usage: { input_tokens: 9, output_tokens: 400, output_tokens_details: { reasoning_tokens: 380 } } })).rejects.toThrow(/^OpenAI answer incomplete: max_output_tokens \(400 output tokens, 380 reasoning\)$/)
     const refusal = { ...fixture, output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'no' }] }] }
     await expect(call(refusal)).rejects.toThrow('OpenAI refused')
     await expect(call({ status: 'completed', output: [] })).rejects.toThrow('OpenAI returned no text')
