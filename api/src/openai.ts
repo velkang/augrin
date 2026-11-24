@@ -6,6 +6,8 @@ export interface StructuredInput {
   readonly apiKey: string
   /** e.g. the AI Gateway's .../openai base URL. */
   readonly baseUrl: string
+  /** AI Gateway token (Worker secret AI_GATEWAY_TOKEN) when the gateway is authenticated. */
+  readonly gatewayToken?: string
   readonly model: string
   readonly system: string
   readonly user: string
@@ -39,10 +41,11 @@ function outputText(reply: ResponsesReply): string {
 }
 
 /** One Responses API call with Structured Outputs. */
-export async function requestStructured({ apiKey, baseUrl, model, system, user, format, fetcher = (u, i) => fetch(u, i) }: StructuredInput): Promise<StructuredOutput> {
+export async function requestStructured({ apiKey, baseUrl, gatewayToken, model, system, user, format, fetcher = (u, i) => fetch(u, i) }: StructuredInput): Promise<StructuredOutput> {
+  const gatewayAuth: Record<string, string> = gatewayToken ? { 'cf-aig-authorization': `Bearer ${gatewayToken}` } : {}
   const res = await fetcher(`${baseUrl}/responses`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}`, ...gatewayAuth },
     body: JSON.stringify({ model, input: [{ role: 'system', content: system }, { role: 'user', content: user }], text: { format }, max_output_tokens: OPENAI_MAX_OUTPUT_TOKENS }),
     signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
   })

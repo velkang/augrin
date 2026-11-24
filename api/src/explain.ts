@@ -17,11 +17,11 @@ export interface ExplanationView {
   readonly note: string | null
 }
 
-type Keys = { readonly openai: string; readonly finnhub: string }
+type Keys = { readonly openai: string; readonly finnhub: string; readonly gateway: string | undefined }
 
 const keysOf = (env: Env): Keys | null => {
-  const e = env as Env & { OPENAI_API_KEY?: string; FINNHUB_API_KEY?: string }
-  return e.OPENAI_API_KEY && e.FINNHUB_API_KEY ? { openai: e.OPENAI_API_KEY, finnhub: e.FINNHUB_API_KEY } : null
+  const e = env as Env & { OPENAI_API_KEY?: string; FINNHUB_API_KEY?: string; AI_GATEWAY_TOKEN?: string }
+  return e.OPENAI_API_KEY && e.FINNHUB_API_KEY ? { openai: e.OPENAI_API_KEY, finnhub: e.FINNHUB_API_KEY, gateway: e.AI_GATEWAY_TOKEN } : null
 }
 
 const isFresh = (e: StoredExplanation, gap: number | null, nowMs: number): boolean =>
@@ -47,7 +47,7 @@ async function generate({ env, keys, row, trigger, move1h, nowMs }: GenerateInpu
   ])
   const context = { ...row, move1h, btcUsd, nowMs }
   const { system, user } = buildPrompt(context, news)
-  const out = await requestStructured({ apiKey: keys.openai, baseUrl: AI_GATEWAY_OPENAI_URL, model: OPENAI_MODEL, system, user, format: EXPLANATION_SCHEMA })
+  const out = await requestStructured({ apiKey: keys.openai, gatewayToken: keys.gateway, baseUrl: AI_GATEWAY_OPENAI_URL, model: OPENAI_MODEL, system, user, format: EXPLANATION_SCHEMA })
   const explanation = { ...checkExplanation(out.text, news), ticker: row.ticker, createdAt: nowMs, trigger, gap: row.gap }
   await insertExplanation(env.DB, { ...explanation, move1h, model: OPENAI_MODEL, inputTokens: out.usage.inputTokens, outputTokens: out.usage.outputTokens })
   return explanation

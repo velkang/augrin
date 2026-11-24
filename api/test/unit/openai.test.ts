@@ -22,6 +22,16 @@ describe('requestStructured', () => {
     })
   })
 
+  it('sends the AI Gateway token when the gateway is authenticated', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify(fixture)))
+    await requestStructured({ ...input, gatewayToken: 'cf-token', fetcher })
+    const [, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit]
+    expect((init.headers as Record<string, string>)['cf-aig-authorization']).toBe('Bearer cf-token')
+    const plain = vi.fn(async () => new Response(JSON.stringify(fixture)))
+    await requestStructured({ ...input, fetcher: plain })
+    expect((plain.mock.calls[0] as unknown as [string, RequestInit])[1].headers).not.toHaveProperty('cf-aig-authorization')
+  })
+
   it('reports HTTP errors, refusals and incomplete answers without the key', async () => {
     const call = (body: unknown, status = 200) => requestStructured({ ...input, apiKey: 'sk-secret', fetcher: async () => new Response(JSON.stringify(body), { status }) })
     await expect(call({ error: { message: 'bad' } }, 401)).rejects.toThrow(/^OpenAI HTTP 401$/)
