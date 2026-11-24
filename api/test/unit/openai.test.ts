@@ -36,6 +36,7 @@ describe('requestStructured', () => {
     const call = (body: unknown, status = 200) => requestStructured({ ...input, apiKey: 'sk-secret', fetcher: async () => new Response(JSON.stringify(body), { status }) })
     await expect(call({ error: { message: 'bad' } }, 401)).rejects.toThrow(/^OpenAI HTTP 401: bad$/)
     await expect(call({}, 500)).rejects.toThrow(/^OpenAI HTTP 500$/)
+    await expect(call({ success: false, error: [{ code: 2009, message: 'Unauthorized' }] }, 401)).rejects.toThrow(/^OpenAI HTTP 401: Unauthorized \(2009\)$/)
     await expect(call({ ...fixture, status: 'incomplete' })).rejects.toThrow('OpenAI answer incomplete')
     const refusal = { ...fixture, output: [{ type: 'message', content: [{ type: 'refusal', refusal: 'no' }] }] }
     await expect(call(refusal)).rejects.toThrow('OpenAI refused')

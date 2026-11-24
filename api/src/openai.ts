@@ -40,12 +40,14 @@ function outputText(reply: ResponsesReply): string {
   return text
 }
 
-/** OpenAI's (or the gateway's) error message, trimmed: it explains a 400 and never contains the key. */
+/** OpenAI's `{error: {message}}` or the AI Gateway's `{error: [{code, message}]}`, trimmed; never contains the key. */
 async function errorDetail(res: Response): Promise<string> {
-  const body = (await res.json().catch(() => null)) as { error?: { message?: unknown } | unknown } | null
-  const err = body && typeof body === 'object' && 'error' in body ? (body.error as { message?: unknown } | null) : null
-  const message = err && typeof err === 'object' && typeof err.message === 'string' ? err.message : null
-  return message ? `: ${message.replace(/\s+/g, ' ').slice(0, 200)}` : ''
+  const body = (await res.json().catch(() => null)) as { error?: unknown } | null
+  const raw = body && typeof body === 'object' ? body.error : null
+  const first = (Array.isArray(raw) ? raw[0] : raw) as { message?: unknown; code?: unknown } | null | undefined
+  if (!first || typeof first !== 'object' || typeof first.message !== 'string') return ''
+  const code = typeof first.code === 'number' || typeof first.code === 'string' ? ` (${first.code})` : ''
+  return `: ${first.message.replace(/\s+/g, ' ').slice(0, 200)}${code}`
 }
 
 /** One Responses API call with Structured Outputs. */
