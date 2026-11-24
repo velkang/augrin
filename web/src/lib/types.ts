@@ -68,3 +68,30 @@ export interface TickerPage {
   readonly history: readonly HistoryPoint[]
   readonly onchain: OnchainGap | null
 }
+
+export interface ExplanationSource {
+  readonly ref: number
+  readonly id: number
+  readonly headline: string
+  readonly source: string
+  readonly url: string
+  readonly publishedAt: number
+}
+
+export interface Explanation {
+  readonly ticker: string
+  readonly createdAt: number
+  readonly trigger: 'gap' | 'move'
+  readonly gap: number | null
+  readonly bullets: readonly string[]
+  readonly sources: readonly ExplanationSource[]
+  readonly confidence: 'low' | 'medium' | 'high'
+  readonly noClearNews: boolean
+}
+
+export interface ExplanationView {
+  readonly status: 'ready' | 'quiet' | 'unavailable' | 'error'
+  readonly trigger: 'gap' | 'move' | null
+  readonly explanation: Explanation | null
+  readonly note: string | null
+}

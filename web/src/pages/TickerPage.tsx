@@ -2,6 +2,7 @@ import { GapPill } from '../components/GapPill'
 import { Link } from '../components/Link'
 import { MarketBanner } from '../components/MarketBanner'
 import { PriceChart } from '../components/PriceChart'
+import { ExplanationCard } from '../components/ExplanationCard'
 import { usePolling } from '../hooks/use-polling'
 import { formatGap, formatPrice, formatUsdCompact } from '../lib/format'
 import type { BoardRow, OnchainGap, TickerPage as TickerData } from '../lib/types'
@@ -78,6 +79,7 @@ export function TickerPage({ ticker }: { readonly ticker: string }) {
             <MarketBanner market={data.market} />
           </header>
           <PriceChart history={data.history} tone={formatGap(row?.gap ?? null).tone} />
+          <ExplanationCard ticker={data.ticker} />
           {row && <Facts row={row} onchain={data.onchain} callLog={data.callLog} ticker={data.ticker} volumeCoverage={data.volumeCoverage} />}
           {error && <p className="error" role="alert">Showing the last prices we have. {error}</p>}
         </article>
