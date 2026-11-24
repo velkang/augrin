@@ -40,6 +40,14 @@ function outputText(reply: ResponsesReply): string {
   return text
 }
 
+/** OpenAI's (or the gateway's) error message, trimmed: it explains a 400 and never contains the key. */
+async function errorDetail(res: Response): Promise<string> {
+  const body = (await res.json().catch(() => null)) as { error?: { message?: unknown } | unknown } | null
+  const err = body && typeof body === 'object' && 'error' in body ? (body.error as { message?: unknown } | null) : null
+  const message = err && typeof err === 'object' && typeof err.message === 'string' ? err.message : null
+  return message ? `: ${message.replace(/\s+/g, ' ').slice(0, 200)}` : ''
+}
+
 /** One Responses API call with Structured Outputs. */
 export async function requestStructured({ apiKey, baseUrl, gatewayToken, model, system, user, format, fetcher = (u, i) => fetch(u, i) }: StructuredInput): Promise<StructuredOutput> {
   const gatewayAuth: Record<string, string> = gatewayToken ? { 'cf-aig-authorization': `Bearer ${gatewayToken}` } : {}
@@ -49,7 +57,7 @@ export async function requestStructured({ apiKey, baseUrl, gatewayToken, model, 
     body: JSON.stringify({ model, input: [{ role: 'system', content: system }, { role: 'user', content: user }], text: { format }, max_output_tokens: OPENAI_MAX_OUTPUT_TOKENS }),
     signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
   })
-  if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}`)
+  if (!res.ok) throw new Error(`OpenAI HTTP ${res.status}${await errorDetail(res)}`)
   const reply = (await res.json().catch(() => {
     throw new Error('OpenAI returned non-JSON')
   })) as ResponsesReply
