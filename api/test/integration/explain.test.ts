@@ -36,7 +36,7 @@ function stubFetch(openai: () => Response = () => new Response(JSON.stringify(fi
     calls.push(url)
     if (url.includes('finnhub.io')) return new Response(JSON.stringify(news))
     if (url.includes('coinbase.com')) return new Response(JSON.stringify({ data: { amount: '97000.5' } }))
-    if (url.includes('gateway.ai.cloudflare.com')) return openai()
+    if (url.startsWith('https://api.openai.com/v1/')) return openai()
     return new Response('unexpected', { status: 500 })
   })
 }
@@ -57,7 +57,7 @@ async function explain(ticker: string, e: Env = keyed): Promise<Reply> {
   return { status: res.status, body }
 }
 
-const openaiCalls = () => calls.filter((u) => u.includes('gateway.ai')).length
+const openaiCalls = () => calls.filter((u) => u.startsWith('https://api.openai.com/v1/')).length
 
 beforeEach(async () => {
   await env.DB.exec('DELETE FROM snapshots; DELETE FROM bars_15m; DELETE FROM explanations; DELETE FROM explain_claims')
@@ -96,7 +96,7 @@ describe('GET /api/tickers/:ticker/explanation', () => {
     stubFetch()
     const { body } = await explain('AAPL')
     expect(body.data.status).toBe('ready')
-    expect(calls.filter((u) => u.includes('gateway.ai'))).toEqual([])
+    expect(calls.filter((u) => u.startsWith('https://api.openai.com/v1/'))).toEqual([])
   })
 
   it('adds the BTC price for MSTR', async () => {

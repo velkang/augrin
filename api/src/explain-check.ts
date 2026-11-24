@@ -1,5 +1,5 @@
 // TEMPORARY (2026-11-24): one-off live check of the explanation path. Remove with its route and the CHECK_TOKEN secret.
-import { AI_GATEWAY_OPENAI_URL, OPENAI_MODEL } from './config'
+import { OPENAI_BASE_URL, OPENAI_MODEL } from './config'
 import { getBoard } from './board'
 import { buildPrompt, checkExplanation, EXPLANATION_SCHEMA } from './explain-prompt'
 import { fetchCompanyNews } from './news'
@@ -18,7 +18,7 @@ export interface CheckResult {
   readonly tokens?: { readonly input: number; readonly output: number }
 }
 
-type Secrets = { OPENAI_API_KEY?: string; FINNHUB_API_KEY?: string; AI_GATEWAY_TOKEN?: string; CHECK_TOKEN?: string }
+type Secrets = { OPENAI_API_KEY?: string; FINNHUB_API_KEY?: string; CHECK_TOKEN?: string }
 
 /** Constant-time comparison of two strings of the same length. */
 export function tokenMatches(given: string | null, expected: string | undefined): boolean {
@@ -45,7 +45,7 @@ export async function runExplainCheck(env: Env, ticker: string, nowMs: number): 
     const news = await stage('news', () => fetchCompanyNews({ symbol: ticker, apiKey: s.FINNHUB_API_KEY ?? '', nowMs }))
     const { system, user } = buildPrompt({ ...row, move1h: null, btcUsd: null, nowMs }, news)
     const out = await stage('openai', () =>
-      requestStructured({ apiKey: s.OPENAI_API_KEY ?? '', gatewayToken: s.AI_GATEWAY_TOKEN, baseUrl: AI_GATEWAY_OPENAI_URL, model: OPENAI_MODEL, system, user, format: EXPLANATION_SCHEMA }),
+      requestStructured({ apiKey: s.OPENAI_API_KEY ?? '', baseUrl: OPENAI_BASE_URL, model: OPENAI_MODEL, system, user, format: EXPLANATION_SCHEMA }),
     )
     const e = await stage('check', async () => checkExplanation(out.text, news))
     return {

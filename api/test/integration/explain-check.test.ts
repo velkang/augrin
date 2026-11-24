@@ -10,7 +10,7 @@ import { refreshBar } from '../../src/bars'
 
 // Temporary: the one-off live check of the explanation path (removed after it runs once).
 const NOW_MS = Date.UTC(2026, 10, 24, 10)
-const keyed = { ...env, OPENAI_API_KEY: 'sk', FINNHUB_API_KEY: 'fh', AI_GATEWAY_TOKEN: 'gw', CHECK_TOKEN: 'c'.repeat(32) } as Env
+const keyed = { ...env, OPENAI_API_KEY: 'sk', FINNHUB_API_KEY: 'fh', CHECK_TOKEN: 'c'.repeat(32) } as Env
 const news = [{ id: 1, datetime: 1_795_500_000, headline: 'Order', source: 'Reuters', url: 'https://example.com/1', summary: '' }]
 
 async function check(e: Env, token: string | null) {
@@ -25,8 +25,8 @@ function stub(openaiStatus = 200) {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     urls.push(url)
     if (url.includes('finnhub.io')) return new Response(JSON.stringify(news))
-    if (url.includes('gateway.ai')) {
-      expect((init?.headers as Record<string, string>)['cf-aig-authorization']).toBe('Bearer gw')
+    if (url.startsWith('https://api.openai.com/v1/')) {
+      expect((init?.headers as Record<string, string>).authorization).toBe('Bearer sk')
       return openaiStatus === 200 ? new Response(JSON.stringify(fixture)) : new Response('{}', { status: openaiStatus })
     }
     return new Response('x', { status: 500 })
@@ -53,7 +53,7 @@ describe('POST /api/admin/explain-check', () => {
     expect((await check(keyed, 'd'.repeat(32))).status).toBe(404)
   })
 
-  it('runs news → gateway → OpenAI → source check once, and stores nothing', async () => {
+  it('runs news → OpenAI → source check once, and stores nothing', async () => {
     stub()
     const { status, body } = await check(keyed, 'c'.repeat(32))
     expect(status).toBe(200)

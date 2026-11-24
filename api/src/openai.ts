@@ -4,10 +4,8 @@ import type { HttpFetcher } from './news'
 export interface StructuredInput {
   /** OpenAI key (Worker secret OPENAI_API_KEY). Never put in errors or logs. */
   readonly apiKey: string
-  /** e.g. the AI Gateway's .../openai base URL. */
+  /** e.g. https://api.openai.com/v1 */
   readonly baseUrl: string
-  /** AI Gateway token (Worker secret AI_GATEWAY_TOKEN) when the gateway is authenticated. */
-  readonly gatewayToken?: string
   readonly model: string
   readonly system: string
   readonly user: string
@@ -28,6 +26,7 @@ interface ContentPart {
 
 interface ResponsesReply {
   readonly status?: string
+  readonly incomplete_details?: { readonly reason?: unknown } | null
   readonly output?: readonly { readonly type?: string; readonly content?: readonly ContentPart[] }[]
   readonly usage?: { readonly input_tokens?: number; readonly output_tokens?: number }
 }
@@ -40,7 +39,7 @@ function outputText(reply: ResponsesReply): string {
   return text
 }
 
-/** OpenAI's `{error: {message}}` or the AI Gateway's `{error: [{code, message}]}`, trimmed; never contains the key. */
+/** OpenAI's `{error: {message, code}}` (or a proxy's `{error: [{code, message}]}`), trimmed; never contains the key. */
 async function errorDetail(res: Response): Promise<string> {
   const body = (await res.json().catch(() => null)) as { error?: unknown } | null
   const raw = body && typeof body === 'object' ? body.error : null
@@ -51,11 +50,10 @@ async function errorDetail(res: Response): Promise<string> {
 }
 
 /** One Responses API call with Structured Outputs. */
-export async function requestStructured({ apiKey, baseUrl, gatewayToken, model, system, user, format, fetcher = (u, i) => fetch(u, i) }: StructuredInput): Promise<StructuredOutput> {
-  const gatewayAuth: Record<string, string> = gatewayToken ? { 'cf-aig-authorization': `Bearer ${gatewayToken}` } : {}
+export async function requestStructured({ apiKey, baseUrl, model, system, user, format, fetcher = (u, i) => fetch(u, i) }: StructuredInput): Promise<StructuredOutput> {
   const res = await fetcher(`${baseUrl}/responses`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}`, ...gatewayAuth },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({ model, input: [{ role: 'system', content: system }, { role: 'user', content: user }], text: { format }, max_output_tokens: OPENAI_MAX_OUTPUT_TOKENS }),
     signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
   })
@@ -63,7 +61,10 @@ export async function requestStructured({ apiKey, baseUrl, gatewayToken, model, 
   const reply = (await res.json().catch(() => {
     throw new Error('OpenAI returned non-JSON')
   })) as ResponsesReply
-  if (reply.status !== 'completed') throw new Error('OpenAI answer incomplete')
+  if (reply.status !== 'completed') {
+    const reason = reply.incomplete_details?.reason
+    throw new Error(`OpenAI answer incomplete${typeof reason === 'string' ? `: ${reason.slice(0, 60)}` : ''}`)
+  }
   return {
     text: outputText(reply),
     usage: { inputTokens: reply.usage?.input_tokens ?? 0, outputTokens: reply.usage?.output_tokens ?? 0 },
