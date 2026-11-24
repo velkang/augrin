@@ -6,11 +6,12 @@ import { insertExplanation, readLatestExplanation, readMove1h, type StoredExplan
 import { fetchBtcSpot, fetchCompanyNews } from './news'
 import { requestStructured } from './openai'
 import { errorMessage } from './rpc-first'
+import { claimExplanation, finishClaim, readClaim } from './explain-claims'
 import type { MarketStatus } from './calendar'
 
 export interface ExplanationView {
-  /** ready: shown; quiet: nothing triggers now; unavailable: keys not set; error: generation failed. */
-  readonly status: 'ready' | 'quiet' | 'unavailable' | 'error'
+  /** ready: shown; pending: being written; quiet: nothing triggers now; unavailable: keys not set; error: failed (retried next window). */
+  readonly status: 'ready' | 'pending' | 'quiet' | 'unavailable' | 'error'
   readonly trigger: 'gap' | 'move' | null
   readonly explanation: StoredExplanation | null
   readonly note: string | null
@@ -52,22 +53,43 @@ async function generate({ env, keys, row, trigger, move1h, nowMs }: GenerateInpu
   return explanation
 }
 
-/** The explanation for a ticker's current gap: stored if still fresh, written now if the spec's trigger fires. */
-export async function explainTicker(env: Env, ticker: string, nowMs: number): Promise<ExplanationView> {
+/** Runs generation after the response is sent, so a viewer leaving doesn't waste a paid call. */
+export type WaitUntil = (promise: Promise<unknown>) => void
+
+async function generateAndRecord(input: GenerateInput): Promise<void> {
+  try {
+    await generate(input)
+    await finishClaim(input.env.DB, input.row.ticker, input.nowMs, 'ok')
+  } catch (error) {
+    console.error('explanation failed:', input.row.ticker, errorMessage(error))
+    await finishClaim(input.env.DB, input.row.ticker, input.nowMs, 'failed')
+  }
+}
+
+const pendingOrError = (outcome: string | null, trigger: 'gap' | 'move', latest: StoredExplanation | null): ExplanationView =>
+  outcome === 'failed'
+    ? { status: 'error', trigger, explanation: latest, note: 'Explanation unavailable right now; retrying in a few minutes.' }
+    : { status: 'pending', trigger, explanation: latest, note: 'Writing the explanation…' }
+
+/**
+ * The explanation for a ticker's current gap: stored if still fresh; otherwise, if the spec's trigger fires, one request
+ * per 10-minute window claims the job and writes it in the background while every caller sees "pending".
+ */
+export async function explainTicker(env: Env, ticker: string, nowMs: number, waitUntil: WaitUntil): Promise<ExplanationView> {
   const board = await getBoard(env.DB, nowMs)
   const row = board.rows.find((r) => r.ticker === ticker)
-  const latest = await readLatestExplanation(env.DB, ticker)
   if (!row) return { status: 'quiet', trigger: null, explanation: null, note: 'No price recorded yet.' }
+  const latest = await readLatestExplanation(env.DB, ticker)
   const move1h = await readMove1h(env.DB, ticker, board.minuteTs, row.poolPrice)
   const trigger = explainTrigger({ market: board.market, status: row.status, gap: row.gap, move1h })
-  if (!trigger) return { status: 'quiet', trigger: null, explanation: stillRelevant(latest, board.market), note: null }
+  const relevant = stillRelevant(latest, board.market)
+  if (!trigger) return { status: 'quiet', trigger: null, explanation: relevant, note: null }
   if (latest && isFresh(latest, row.gap, nowMs)) return { status: 'ready', trigger, explanation: latest, note: null }
   const keys = keysOf(env)
-  if (!keys) return { status: 'unavailable', trigger, explanation: null, note: 'AI explanations are not set up yet.' }
-  try {
-    return { status: 'ready', trigger, explanation: await generate({ env, keys, row, trigger, move1h, nowMs }), note: null }
-  } catch (error) {
-    console.error('explanation failed:', ticker, errorMessage(error))
-    return { status: 'error', trigger, explanation: stillRelevant(latest, board.market), note: 'Explanation unavailable right now.' }
+  if (!keys) return { status: 'unavailable', trigger, explanation: relevant, note: 'AI explanations are not set up yet.' }
+  if (await claimExplanation(env.DB, ticker, nowMs)) {
+    waitUntil(generateAndRecord({ env, keys, row, trigger, move1h, nowMs }))
+    return pendingOrError(null, trigger, relevant)
   }
+  return pendingOrError(await readClaim(env.DB, ticker, nowMs), trigger, relevant)
 }

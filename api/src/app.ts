@@ -5,7 +5,6 @@ import { getBoard } from './board'
 import { buildTickerPage } from './ticker'
 import { explainTicker } from './explain'
 import { TICKER_BY_NAME } from './tickers'
-import { bucketOf, cached } from './edge-cache'
 import { readRecentRuns } from './run-log'
 import { readLatestGaps } from './latest-gaps'
 
@@ -46,12 +45,11 @@ api.get('/tickers/:ticker', async (c) => {
   return c.json({ success: true, data: page })
 })
 
-/** Cached per ticker and minute, so a burst of viewers triggers at most one generation. */
+/** Not edge-cached: "pending" must turn into "ready". Reads a few D1 rows; generation is claimed in D1 (one per window). */
 api.get('/tickers/:ticker/explanation', async (c) => {
   const config = TICKER_BY_NAME.get(c.req.param('ticker').toUpperCase())
   if (!config) return c.json({ success: false, error: 'Unknown ticker' }, 404)
-  const nowMs = Date.now()
-  const view = await cached(`explain:${config.ticker}:${bucketOf(nowMs, 60)}`, 60, () => explainTicker(c.env, config.ticker, nowMs))
+  const view = await explainTicker(c.env, config.ticker, Date.now(), (p) => c.executionCtx.waitUntil(p))
   return c.json({ success: true, data: view })
 })
 

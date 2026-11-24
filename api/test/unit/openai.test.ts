@@ -18,6 +18,7 @@ describe('requestStructured', () => {
       model: 'gpt-6-luna',
       input: [{ role: 'system', content: 'sys' }, { role: 'user', content: 'usr' }],
       text: { format: EXPLANATION_SCHEMA },
+      max_output_tokens: 400,
     })
   })
 

@@ -57,12 +57,12 @@ export async function insertExplanation(db: D1Database, e: NewExplanation): Prom
     .run()
 }
 
-/** Base price change over the last hour from the minute snapshots (two primary-key lookups). */
+/** Base price change over the last hour: the latest snapshot at most 2 minutes before the hour mark (a few PK rows). */
 export async function readMove1h(db: D1Database, ticker: string, minuteTs: number | null, poolNow: number | null): Promise<number | null> {
   if (minuteTs === null || poolNow === null) return null
   const then = await db
-    .prepare('SELECT pool_price AS p FROM snapshots WHERE ticker = ? AND minute_ts = ?')
-    .bind(ticker, minuteTs - 3600)
+    .prepare('SELECT pool_price AS p FROM snapshots WHERE ticker = ? AND minute_ts BETWEEN ? AND ? ORDER BY minute_ts DESC LIMIT 1')
+    .bind(ticker, minuteTs - 3600 - 120, minuteTs - 3600)
     .first<{ p: number | null }>()
   return then?.p ? poolNow / then.p - 1 : null
 }

@@ -10,9 +10,11 @@ export interface Polled<T> {
 export function usePolling<T>(path: string, intervalMs: number): Polled<T> {
   const [state, setState] = useState<Polled<T>>({ data: null, error: null })
 
+  // A new path starts empty; a new interval keeps the data it has.
+  useEffect(() => setState({ data: null, error: null }), [path])
+
   useEffect(() => {
     const controller = new AbortController()
-    setState({ data: null, error: null })
     const load = () =>
       getJson<T>(path, controller.signal)
         .then((data) => setState({ data, error: null }))

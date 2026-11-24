@@ -158,4 +158,5 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-
 .explain-sources { margin: 0; padding-left: 22px; font-size: 13px; }
 .explain-sources li { margin: 3px 0; }
 .explain-note { font-size: 12px; margin: 8px 0 0; }
-.cite { display: inline-block; min-width: 1.4em; margin-left: 2px; padding: 0 4px; border-radius: 6px; font-size: 11px; text-align: center; text-decoration: none; vertical-align: super; background: var(--flat-bg); }
+.cite { display: inline-block; min-width: 24px; min-height: 24px; line-height: 24px; margin-left: 2px; padding: 0 4px; border-radius: 6px; font-size: 11px; text-align: center; text-decoration: none; vertical-align: super; background: var(--flat-bg); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

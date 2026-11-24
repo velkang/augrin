@@ -1,4 +1,4 @@
-import { COINBASE_BTC_SPOT_URL, EXTERNAL_TIMEOUT_MS, FINNHUB_NEWS_URL, NEWS_LOOKBACK_HOURS, NEWS_MAX_ITEMS, NEWS_SUMMARY_CHARS } from './config'
+import { COINBASE_BTC_SPOT_URL, EXTERNAL_TIMEOUT_MS, FINNHUB_NEWS_URL, HEADLINE_MAX_CHARS, NEWS_LOOKBACK_HOURS, NEWS_MAX_ITEMS, NEWS_SUMMARY_CHARS } from './config'
 
 export type HttpFetcher = (url: string, init: RequestInit) => Promise<Response>
 
@@ -15,7 +15,11 @@ export interface NewsItem {
 const defaultFetcher: HttpFetcher = (url, init) => fetch(url, init)
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const isHttpUrl = (v: unknown): v is string => typeof v === 'string' && /^https?:\/\//.test(v)
-const trim = (text: string): string => (text.length > NEWS_SUMMARY_CHARS ? `${text.slice(0, NEWS_SUMMARY_CHARS)}…` : text)
+/** One line, capped: a headline must not be able to fake extra prompt lines. */
+const clean = (text: string, max: number): string => {
+  const line = text.replace(/\s+/g, ' ').trim()
+  return line.length > max ? `${line.slice(0, max)}…` : line
+}
 
 function toItem(raw: unknown): NewsItem | null {
   if (!isRecord(raw)) return null
@@ -23,11 +27,11 @@ function toItem(raw: unknown): NewsItem | null {
   if (typeof id !== 'number' || typeof headline !== 'string' || headline === '' || typeof datetime !== 'number' || !isHttpUrl(url)) return null
   return {
     id,
-    headline,
+    headline: clean(headline, HEADLINE_MAX_CHARS),
     source: typeof source === 'string' ? source : 'unknown',
     url,
     publishedAt: datetime,
-    summary: typeof summary === 'string' ? trim(summary) : '',
+    summary: typeof summary === 'string' ? clean(summary, NEWS_SUMMARY_CHARS) : '',
   }
 }
 

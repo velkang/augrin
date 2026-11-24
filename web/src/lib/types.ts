@@ -90,7 +90,7 @@ export interface Explanation {
 }
 
 export interface ExplanationView {
-  readonly status: 'ready' | 'quiet' | 'unavailable' | 'error'
+  readonly status: 'ready' | 'pending' | 'quiet' | 'unavailable' | 'error'
   readonly trigger: 'gap' | 'move' | null
   readonly explanation: Explanation | null
   readonly note: string | null

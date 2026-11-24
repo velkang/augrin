@@ -19,6 +19,8 @@ describe('buildPrompt', () => {
     expect(user).toContain('last oracle price $134.00 (Fri 7:42 PM ET)')
     expect(user).toContain('Gap: +1.87%')
     expect(system).toMatch(/only.*numbered/i)
+    expect(system).toMatch(/untrusted/i)
+    expect(user).toMatch(/<headlines>[\s\S]*<\/headlines>/)
     expect(`${system}${user}`).not.toMatch(/agent|prediction market/i)
   })
 
@@ -66,5 +68,7 @@ describe('checkExplanation', () => {
     expect(() => checkExplanation(JSON.stringify({ ...ok, bullets: ['one'] }), news)).toThrow('explanation: malformed')
     expect(() => checkExplanation(JSON.stringify({ ...ok, confidence: 'very' }), news)).toThrow('explanation: malformed')
     expect(() => checkExplanation(JSON.stringify({ ...ok, bullets: ['Our agent thinks so [1].', 'b', 'c'] }), news)).toThrow('explanation: banned wording')
+    expect(() => checkExplanation(JSON.stringify({ ...ok, bullets: ['NVDA will double, buy now [1].', 'b', 'c'] }), news)).toThrow('explanation: banned wording')
+    expect(() => checkExplanation(JSON.stringify({ ...ok, bullets: ['x'.repeat(301), 'b', 'c'] }), news)).toThrow('explanation: malformed')
   })
 })

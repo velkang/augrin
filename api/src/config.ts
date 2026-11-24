@@ -72,5 +72,11 @@ export const EXTERNAL_TIMEOUT_MS = 6_000
 /** Day 1 check: gpt-6-luna, $0.10 / $0.50 per 1M tokens, Structured Outputs on the Responses API. */
 export const OPENAI_MODEL = 'gpt-6-luna'
 export const OPENAI_TIMEOUT_MS = 25_000
+/** Caps the cost of one call, even if a planted headline asks for long output. */
+export const OPENAI_MAX_OUTPUT_TOKENS = 400
+export const BULLET_MAX_CHARS = 300
+export const HEADLINE_MAX_CHARS = 200
+/** One generation attempt per ticker per window; a failure waits for the next window. */
+export const EXPLAIN_CLAIM_WINDOW_SECONDS = 600
 /** Cloudflare AI Gateway "augrin" (caching, rate limit, logs, spending cap) in front of OpenAI. */
 export const AI_GATEWAY_OPENAI_URL = 'https://gateway.ai.cloudflare.com/v1/05f36ce4a6693c63b75ff28763df9070/augrin/openai'
