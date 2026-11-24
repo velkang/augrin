@@ -4,7 +4,6 @@ import { API_CACHE_SECONDS, HISTORY_MAX_HOURS } from './config'
 import { getBoard } from './board'
 import { buildTickerPage } from './ticker'
 import { explainTicker } from './explain'
-import { runExplainCheck, tokenMatches } from './explain-check'
 import { TICKER_BY_NAME } from './tickers'
 import { readRecentRuns } from './run-log'
 import { readLatestGaps } from './latest-gaps'
@@ -52,15 +51,6 @@ api.get('/tickers/:ticker/explanation', async (c) => {
   if (!config) return c.json({ success: false, error: 'Unknown ticker' }, 404)
   const view = await explainTicker(c.env, config.ticker, Date.now(), (p) => c.executionCtx.waitUntil(p))
   return c.json({ success: true, data: view })
-})
-
-// TEMPORARY one-off live check (2026-11-24); remove with src/explain-check.ts and the CHECK_TOKEN secret.
-api.post('/admin/explain-check', async (c) => {
-  const expected = (c.env as Env & { CHECK_TOKEN?: string }).CHECK_TOKEN
-  if (!tokenMatches(c.req.header('x-check-token') ?? null, expected)) return c.json({ success: false, error: 'Not found' }, 404)
-  const config = TICKER_BY_NAME.get((c.req.query('ticker') ?? '').toUpperCase())
-  if (!config) return c.json({ success: false, error: 'Unknown ticker' }, 404)
-  return c.json({ success: true, data: await runExplainCheck(c.env, config.ticker, Date.now()) })
 })
 
 api.get('/runs', async (c) => c.json({ success: true, data: await readRecentRuns(c.env.DB) }))

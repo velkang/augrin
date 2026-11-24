@@ -73,12 +73,12 @@ export const EXTERNAL_TIMEOUT_MS = 6_000
 export const OPENAI_MODEL = 'gpt-6-luna'
 export const OPENAI_TIMEOUT_MS = 25_000
 /** Caps the cost of one call, even if a planted headline asks for long output. */
-export const OPENAI_MAX_OUTPUT_TOKENS = 400
+export const OPENAI_MAX_OUTPUT_TOKENS = 800
 export const BULLET_MAX_CHARS = 300
 export const HEADLINE_MAX_CHARS = 200
 /** One generation attempt per ticker per window; a failure waits for the next window. */
 export const EXPLAIN_CLAIM_WINDOW_SECONDS = 600
 /** OpenAI called directly (no AI Gateway for now); the spending cap is set in the OpenAI project. */
 export const OPENAI_BASE_URL = 'https://api.openai.com/v1'
-/** Keeps reasoning short so the 400-token output cap leaves room for the JSON answer. */
+/** Keeps reasoning short so the output cap leaves room for the JSON answer. */
 export const OPENAI_REASONING_EFFORT = 'low'
