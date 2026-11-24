@@ -18,6 +18,6 @@ export async function insertRun(db: D1Database, run: CronRun): Promise<void> {
 }
 
 export async function readRecentRuns(db: D1Database): Promise<readonly Record<string, unknown>[]> {
-  const { results } = await db.prepare('SELECT * FROM cron_runs ORDER BY started_at DESC LIMIT ?').bind(RECENT_RUNS).all()
+  const { results } = await db.prepare('SELECT * FROM cron_runs ORDER BY minute_ts DESC, started_at DESC LIMIT ?').bind(RECENT_RUNS).all()
   return results
 }

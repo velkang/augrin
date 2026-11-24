@@ -1,5 +1,5 @@
 import { BLOCKS_PER_SECOND } from './config'
-import { poolOfTicker } from './tickers'
+import { poolOfTicker, TICKER_SQL_LIST } from './tickers'
 
 /** pool address (lower case) → USDC swapped in the last 24 h. */
 export type VolumeMap = ReadonlyMap<string, number>
@@ -24,7 +24,7 @@ export async function readVolumes24h(db: D1Database, nowS: number): Promise<Volu
   const { results } = await db
     .prepare(
       `SELECT ticker, SUM(volume_usd) AS volume, SUM(volume_blocks) AS blocks FROM bars_15m
-       WHERE bucket_ts > ?1 AND volume_blocks IS NOT NULL GROUP BY ticker`,
+       WHERE ticker IN (${TICKER_SQL_LIST}) AND bucket_ts > ?1 AND volume_blocks IS NOT NULL GROUP BY ticker`,
     )
     .bind(nowS - DAY_SECONDS)
     .all<VolumeRow>()

@@ -1,4 +1,5 @@
 /** Price history for charts and sparklines, read from the 15-minute bars (not the minute snapshots). */
+import { TICKER_SQL_LIST } from './tickers'
 
 export interface HistoryPoint {
   /** Bar start, unix seconds. */
@@ -17,7 +18,10 @@ interface SparkRow {
 /** ticker → average pool price per 15-minute bar since `sinceTs`, oldest first. */
 export async function readSparklines(db: D1Database, sinceTs: number): Promise<ReadonlyMap<string, readonly number[]>> {
   const { results } = await db
-    .prepare('SELECT ticker, pool_sum / pool_n AS p FROM bars_15m WHERE bucket_ts >= ?1 AND pool_n > 0 ORDER BY ticker, bucket_ts')
+    .prepare(
+      `SELECT ticker, pool_sum / pool_n AS p FROM bars_15m
+       WHERE ticker IN (${TICKER_SQL_LIST}) AND bucket_ts >= ?1 AND pool_n > 0 ORDER BY ticker, bucket_ts`,
+    )
     .bind(sinceTs)
     .all<SparkRow>()
   const tickers = [...new Set(results.map((r) => r.ticker))]
