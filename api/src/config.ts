@@ -114,3 +114,17 @@ export const CALL_VOID_AFTER_SECONDS = 14 * 86_400
 export const CALLS_CACHE_SECONDS = 60
 /** The pre-open read (spec §3) is the gap at this many minutes before the open (9:00 ET). Never a call. */
 export const PRE_OPEN_READ_MINUTES = 30
+
+/** Trade quotes (spec §8, Day 6). 0x Swap API v2, allowance-holder flow. */
+export const ZEROX_BASE_URL = 'https://api.0x.org'
+export const ZEROX_TIMEOUT_MS = 8_000
+/** Quotes whose price impact (vs the pool's mid price, incl. pool fee) is above this are refused. */
+export const TRADE_MAX_IMPACT = 0.03
+/** Trade size limits in USDC (sells are valued at the pool price). The cap keeps a first version's mistakes small. */
+export const TRADE_MIN_USDC = 1
+export const TRADE_MAX_USDC = 5_000
+/**
+ * Countries that may not trade (spec §8: the FAQ requires a US block): the US and its territories, plus Tor (T1) and
+ * unknown (XX), from Cloudflare's request.cf.country. A request with no country at all is refused too.
+ */
+export const TRADE_BLOCKED_COUNTRIES: readonly string[] = Object.freeze(['US', 'PR', 'GU', 'VI', 'AS', 'MP', 'UM', 'T1', 'XX'])

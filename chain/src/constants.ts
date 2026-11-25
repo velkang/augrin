@@ -84,4 +84,21 @@ export const BUILDER_CODE_SUFFIX = '0x62635f38646561396379760b008021802180218021
 /** Our 0x integrator fee: 0.25%. 0x adds its own 0.15% on top (seen in a live quote, 2026-11-21). */
 export const SWAP_FEE_BPS = 25
 export const ZEROX_FEE_BPS_SEEN = 15
-export const SWAP_SLIPPAGE_BPS = 300
+/** Max slippage on a trade quote: 1%. Base has no public mempool, so sandwich risk is low; the 3% price-impact limit is separate. */
+export const SWAP_SLIPPAGE_BPS = 100
+/** Receives the 0.25% integrator fee: the user's `main` wallet (also CallLog's adder). Nothing in the app signs with it. */
+export const AUGRIN_FEE_RECIPIENT: Address = '0xE660474012AEA3ba0860c09bF45D0E049eb17Bba'
+/** 0x AllowanceHolder on Base: `transaction.to` of every allowance-holder quote and the spender to approve. */
+export const ALLOWANCE_HOLDER: Address = '0x0000000000001fF3684f28c67538d4D072C22734'
+/** B20 PolicyRegistry precompile: `isAuthorized(uint64 policyId, address account) → bool` (never reverts). */
+export const POLICY_REGISTRY: Address = '0x8453000000000000000000000000000000000002'
+/**
+ * B20 policy scopes (keccak256 of the name), read per token with `policyId(bytes32) → uint64`. On transfer and
+ * transferFrom the token checks `from` (sender), `to` (receiver) and msg.sender (executor). All 10 stocks used
+ * policy 5 for all three on 2026-11-25. approve() is not gated.
+ */
+export const POLICY_SCOPES = Object.freeze({
+  sender: '0xb81736c875ab819dd97f59f2a6542cfb731ad52b4ae15a6f24df2fb02b0327f5',
+  receiver: '0x8a4b3fa2d8b921852bc0089c6ef0958aa6961897be36fd731330fe2cd23f8363',
+  executor: '0x10be5173aff2a44e748bd9acd8b19fe34689581398a9db7ba2fb671e786ff7d8',
+} as const)

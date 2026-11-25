@@ -4,6 +4,7 @@ import { MarketBanner } from '../components/MarketBanner'
 import { PriceChart } from '../components/PriceChart'
 import { ExplanationCard } from '../components/ExplanationCard'
 import { CallCard, PreOpenCard } from '../components/CallCard'
+import { TradeCard } from '../components/TradeCard'
 import { useNow } from '../hooks/use-now'
 import { usePolling } from '../hooks/use-polling'
 import { formatGap, formatPrice, formatUsdCompact } from '../lib/format'
@@ -85,6 +86,7 @@ export function TickerPage({ ticker }: { readonly ticker: string }) {
           <PreOpenCard read={data.preOpen ?? null} />
           <PriceChart history={data.history} tone={formatGap(row?.gap ?? null).tone} />
           <ExplanationCard ticker={data.ticker} />
+          <TradeCard ticker={data.ticker} symbol={data.symbol} />
           {row && <Facts row={row} onchain={data.onchain} callLog={data.callLog} ticker={data.ticker} volumeCoverage={data.volumeCoverage} />}
           {error && <p className="error" role="alert">Showing the last prices we have. {error}</p>}
         </article>

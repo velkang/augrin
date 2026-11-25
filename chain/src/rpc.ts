@@ -7,6 +7,8 @@ export interface EthCallInput {
   readonly url: string
   readonly to: Address
   readonly data: Hex
+  /** Caller for the simulated call (e.g. a trade's taker); omitted = the RPC's default. */
+  readonly from?: Address
   readonly fetcher?: Fetcher
 }
 
@@ -43,8 +45,8 @@ async function rpcRequest(url: string, method: string, params: readonly unknown[
 }
 
 /** One eth_call at "latest". Error messages never include the URL (it may hold an API key). */
-export async function ethCall({ url, to, data, fetcher = fetch }: EthCallInput): Promise<Hex> {
-  const result = await rpcRequest(url, 'eth_call', [{ to, data }, 'latest'], fetcher)
+export async function ethCall({ url, to, data, from, fetcher = fetch }: EthCallInput): Promise<Hex> {
+  const result = await rpcRequest(url, 'eth_call', [from ? { from, to, data } : { to, data }, 'latest'], fetcher)
   if (!isHex(result)) {
     throw new Error('RPC returned no hex result')
   }

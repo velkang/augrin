@@ -13,5 +13,7 @@
       "migrations_dir": "migrations"
     }
   ],
-  "vars": { "BASE_RPC_URL": "https://base-rpc.publicnode.com" }
+  "vars": { "BASE_RPC_URL": "https://base-rpc.publicnode.com" },
+  // 0x quotes per IP (Workers Rate Limiting; the namespace id is ours to pick, unique per account).
+  "ratelimits": [{ "name": "TRADE_LIMITER", "namespace_id": "4201", "simple": { "limit": 20, "period": 60 } }]
 }

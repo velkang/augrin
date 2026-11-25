@@ -183,3 +183,27 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-
 .call-row-outcome { margin-left: auto; font-weight: 600; }
 .call-row-sub { font-size: 12px; margin-top: 4px; }
 .call-row-sub a { color: var(--muted); }
+
+.trade { margin: 16px 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.trade h2 { font-size: 16px; margin: 0 0 10px; }
+.button { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.button:disabled { opacity: 0.5; cursor: not-allowed; }
+.button-primary { background: var(--accent); border-color: var(--accent); color: #15181d; }
+.link-button { background: none; border: 0; padding: 0; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }
+.trade-declare { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; margin: 0 0 12px; }
+.trade-declare input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; }
+.trade-connect { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.trade-wallet { margin: 0 0 12px; font-size: 14px; }
+.trade-form { display: grid; gap: 10px; }
+.trade-sides { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: fit-content; }
+.seg { min-height: 40px; padding: 0 18px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.seg-on { background: var(--flat-bg); color: var(--text); }
+.trade-amount { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.trade-amount input { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 18px; font-variant-numeric: tabular-nums; }
+.trade-rows { margin: 4px 0 0; display: grid; gap: 6px; }
+.trade-rows div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.trade-rows dt { color: var(--muted); }
+.trade-rows dd { margin: 0; text-align: right; font-weight: 600; }
+.trade-note, .trade-fine { font-size: 13px; margin: 0; }
+.trade-fine { margin-top: 12px; }
+.trade-done { font-weight: 600; color: var(--up); margin: 0; }

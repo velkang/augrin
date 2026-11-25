@@ -147,3 +147,28 @@ export interface PreOpenRead {
   readonly gap: number
   readonly label: string
 }
+
+export type TradeSide = 'buy' | 'sell'
+
+/** GET /api/trade/quote: token amounts are raw-unit decimal strings. */
+export interface TradeQuote {
+  readonly ticker: string
+  readonly symbol: string
+  readonly side: TradeSide
+  readonly sellToken: `0x${string}`
+  readonly buyToken: `0x${string}`
+  readonly sellAmount: string
+  readonly buyAmount: string
+  readonly minBuyAmount: string
+  readonly fees: { readonly augrin: string; readonly zeroEx: { readonly amount: string; readonly token: string } | null }
+  readonly poolPrice: number
+  readonly executionPrice: number
+  readonly priceImpact: number
+  readonly maxImpact: number
+  readonly approval: { readonly token: `0x${string}`; readonly spender: `0x${string}`; readonly amount: string } | null
+  readonly balanceShort: boolean
+  readonly simulation: 'ok' | 'reverted' | 'unknown' | 'skipped'
+  readonly sources: readonly string[]
+  readonly builderCode: string
+  readonly tx: { readonly to: `0x${string}`; readonly data: `0x${string}`; readonly value: '0'; readonly gas: string | null }
+}

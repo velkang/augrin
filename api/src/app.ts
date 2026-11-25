@@ -8,12 +8,13 @@ import { TICKER_BY_NAME } from './tickers'
 import { readRecentRuns } from './run-log'
 import { readLatestGaps } from './latest-gaps'
 import { cachedTrackRecord } from './calls/track-record'
+import { tradeQuoteRoute } from './trade/trade-route'
 
 export const api = new Hono<{ Bindings: Env }>().basePath('/api')
 
 api.use(async (c, next) => {
   await next()
-  if (c.res.status === 200) {
+  if (c.res.status === 200 && !c.res.headers.has('cache-control')) {
     c.header('cache-control', `public, max-age=${API_CACHE_SECONDS}`)
   }
 })
@@ -56,6 +57,9 @@ api.get('/tickers/:ticker/explanation', async (c) => {
 
 /** Every call in CallLog (indexed), with Augrin's hit rate under its published rule. */
 api.get('/calls', async (c) => c.json({ success: true, data: await cachedTrackRecord(c.env.DB, Date.now()) }))
+
+/** A 0x swap quote with Augrin's fee, Builder Code, price-impact limit, token-policy checks and US block. */
+api.get('/trade/quote', tradeQuoteRoute)
 
 api.get('/runs', async (c) => c.json({ success: true, data: await readRecentRuns(c.env.DB) }))
 
