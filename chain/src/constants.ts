@@ -15,9 +15,8 @@ export const CALL_LOG_DEPLOY_BLOCK = 61_212_128
 /**
  * Augrin's keeper (a hot wallet that only commits and resolves; it has no powers over CallLog). Its calls are
  * "Augrin's calls" in the track record. Public address; the key is the Worker secret KEEPER_PRIVATE_KEY.
- * null until the wallet is created.
  */
-export const KEEPER_ADDRESS: Address | null = null
+export const KEEPER_ADDRESS: Address | null = '0x28dFB0fBF503f37895617ea10D09ACf49a54CF46'
 
 export const USDC: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
 export const USDC_DECIMALS = 6

@@ -5,6 +5,7 @@ import { KEEPER_CRON } from '../../../src/config'
 import { addressWarning, keeperKeyOf } from '../../../src/calls/keeper-run'
 import { privateKeyToAccount } from 'viem/accounts'
 import { fetchFor, newChain, type ChainState } from './fake-chain'
+import { KEEPER_ADDRESS } from '@augrin/chain'
 
 let chain: ChainState
 
@@ -49,8 +50,14 @@ describe('addressWarning', () => {
   it("asks for KEEPER_ADDRESS once the key has sent something, and stays quiet on idle ticks", () => {
     expect(addressWarning(key, { commitTx: null, resolveTx: null })).toEqual([])
     expect(addressWarning(null, { commitTx: '0x1', resolveTx: null })).toEqual([])
-    expect(addressWarning(key, { commitTx: '0x1', resolveTx: null })).toEqual([
+    expect(addressWarning(key, { commitTx: '0x1', resolveTx: null }, null)).toEqual([
       `KEEPER_ADDRESS is not set; set it to ${privateKeyToAccount(key).address} so these calls count as Augrin's`,
     ])
+  })
+
+  it('warns when the key is for another address, and is quiet when it matches', () => {
+    const own = privateKeyToAccount(key).address
+    expect(addressWarning(key, { commitTx: null, resolveTx: '0x1' }, own.toLowerCase())).toEqual([])
+    expect(addressWarning(key, { commitTx: '0x1', resolveTx: null })).toEqual([`keeper key is for ${own}, not KEEPER_ADDRESS ${KEEPER_ADDRESS}`])
   })
 })
