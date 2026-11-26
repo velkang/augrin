@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeFunctionData, erc20Abi } from 'viem'
 import { ALLOWANCE_HOLDER as CHAIN_HOLDER, BUILDER_CODE_SUFFIX, USDC as CHAIN_USDC } from '@augrin/chain'
-import { ALLOWANCE_HOLDER, formatUnits, isQuoteFresh, quoteMismatch, quotePath, quoteRows, swapCalls, swapGas, toUnits, USDC as WEB_USDC, validAmount, BUILDER_CODE_SUFFIX as WEB_SUFFIX } from '../src/lib/trade'
+import { ALLOWANCE_HOLDER, batchWith, formatUnits, isQuoteFresh, quoteMismatch, quotePath, quoteRows, swapCalls, swapGas, toUnits, USDC as WEB_USDC, validAmount, BUILDER_CODE_SUFFIX as WEB_SUFFIX } from '../src/lib/trade'
 import type { TradeQuote } from '../src/lib/types'
 
 const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
@@ -126,5 +126,15 @@ describe('quoteMismatch', () => {
     { approval: { token: USDC as `0x${string}`, spender: HOLDER as `0x${string}`, amount: '99999999999' } },
   ])('rejects unexpected targets or approvals', (override) => {
     expect(quoteMismatch(quote(override), typed)).toBe('This quote points at an unexpected contract. Nothing was sent.')
+  })
+})
+
+describe('batchWith', () => {
+  it('batches only for Base Account; other wallets send plain transactions with our gas limit', () => {
+    expect(batchWith('baseAccount')).toBe(true)
+    expect(batchWith('injected')).toBe(false)
+    expect(batchWith('io.metamask')).toBe(false)
+    expect(batchWith('walletConnect')).toBe(false)
+    expect(batchWith(undefined)).toBe(false)
   })
 })

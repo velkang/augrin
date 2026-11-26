@@ -1,7 +1,7 @@
 import { getCapabilities, sendCalls, sendTransaction, waitForCallsStatus, waitForTransactionReceipt } from 'wagmi/actions'
 import { base } from 'wagmi/chains'
 import type { Hex } from 'viem'
-import { BUILDER_CODE_SUFFIX, swapCalls, swapGas } from '../lib/trade'
+import { batchWith, BUILDER_CODE_SUFFIX, swapCalls, swapGas } from '../lib/trade'
 import type { TradeQuote } from '../lib/types'
 import type { SendStep } from '../lib/trade-button'
 import { walletConfig } from './config'
@@ -25,13 +25,15 @@ async function batchesAtomically(): Promise<boolean> {
 }
 
 /**
- * Sends approve + swap. Wallets that batch atomically (Base Account) get one confirmation. Others get plain
- * transactions: the approval is mined before the swap is sent with 0x's gas estimate (a wallet estimating the swap
- * earlier would fail without the allowance). Throws only before the swap reaches the wallet.
+ * Sends approve + swap. Base Account batches them in one confirmation (it sizes the gas itself and appends the Builder
+ * Code). Every other wallet gets plain transactions: the approval is mined first, then the swap goes out with our own
+ * gas limit (0x's estimate + 30%) and ends with the Builder Code. Other wallets' batches set their own, sometimes too
+ * tight, gas limit (a 2026-11-26 sell ran out of gas paying out the last USDC) and drop the Builder Code inside the
+ * batch. Throws only before the swap reaches the wallet.
  */
-export async function submitTrade(quote: TradeQuote, onStep: (step: SendStep) => void = () => undefined): Promise<Submitted> {
+export async function submitTrade(quote: TradeQuote, connectorId: string | undefined, onStep: (step: SendStep) => void = () => undefined): Promise<Submitted> {
   const calls = swapCalls(quote)
-  if (await batchesAtomically()) {
+  if (batchWith(connectorId) && (await batchesAtomically())) {
     onStep('confirm')
     const { id } = await sendCalls(walletConfig, {
       calls: calls.map((c) => ({ to: c.to, data: c.data, value: c.value })),

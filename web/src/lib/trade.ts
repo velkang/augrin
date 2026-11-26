@@ -132,8 +132,11 @@ export interface WalletCall {
   readonly value?: bigint
 }
 
-/** Gas for the swap when it is sent on its own after the approval (wallets estimate against a state without it). */
+/** Our gas limit for the swap sent on its own: 0x's estimate + 30% (wallet estimates for this swap ran too tight). */
 export const swapGas = (q: TradeQuote): bigint | undefined => (q.tx.gas ? (BigInt(q.tx.gas) * GAS_HEADROOM_PCT) / 100n : undefined)
+
+/** Only Base Account gets approve + swap as one batch; every other wallet gets plain transactions with our gas limit. */
+export const batchWith = (connectorId: string | undefined): boolean => connectorId === 'baseAccount'
 
 /** Approve exactly the amount sold (never unlimited), then the 0x swap with Augrin's Builder Code already appended. */
 export function swapCalls(q: TradeQuote): readonly WalletCall[] {

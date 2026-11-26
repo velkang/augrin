@@ -88,7 +88,7 @@ export function useTrade(request: TradeRequest) {
     let submitted
     try {
       if (connection.chainId !== base.id) await switchChain({ chainId: base.id })
-      submitted = await submitTrade(quote, (step) => setState({ kind: 'sending', quote, step }))
+      submitted = await submitTrade(quote, connection.connector?.id, (step) => setState({ kind: 'sending', quote, step }))
     } catch (error) {
       // submitTrade throws only before the swap reaches the wallet (an approval may already be onchain).
       return setState({ kind: 'error', message: walletMessage(error) })
@@ -98,7 +98,7 @@ export function useTrade(request: TradeRequest) {
     if (result.status === 'success') return setState({ kind: 'done', quote, txHash: result.hash })
     if (result.status === 'reverted') return setState({ kind: 'error', message: 'The trade reverted onchain, so nothing was swapped. Check your wallet.' })
     // Still unconfirmed after the wait: stay on "pending" until the user has checked their wallet.
-  }, [state, taker, connection.chainId, fetchQuote, switchChain])
+  }, [state, taker, connection.chainId, connection.connector?.id, fetchQuote, switchChain])
 
   /** After "done", or after "pending" once the user has checked their wallet. */
   const startOver = useCallback(() => {
