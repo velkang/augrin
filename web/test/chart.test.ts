@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linePath, scaleSeries, sparkPath, trendTone } from '../src/lib/chart'
+import { feedFreezeIndex, gapArea, linePath, scaleSeries, sparkPath, trendTone } from '../src/lib/chart'
 
 describe('sparkPath', () => {
   it('fits the values into the box, highest at the top', () => {
@@ -50,5 +50,26 @@ describe('linePath', () => {
     const s = scaleSeries([{ t: 0, pool: 1, feed: 1 }, { t: 1, pool: 2, feed: 1 }, { t: 2, pool: 3, feed: 1 }], 2, 2, 0)
     const values = [{ t: 0, v: 1 }, { t: 1, v: null }, { t: 2, v: 3 }, { t: 3, v: 3 }]
     expect(linePath(values, s)).toBe('M0,2 M2,0 L3,0')
+  })
+})
+
+describe('feedFreezeIndex', () => {
+  const p = (t: number, pool: number | null, feed: number | null) => ({ t, pool, feed })
+  it('finds where Wall Street\'s price stopped moving', () => {
+    expect(feedFreezeIndex([p(0, 1, 10), p(1, 1, 11), p(2, 1, 12), p(3, 1, 12), p(4, 1, 12)])).toBe(2)
+  })
+  it('is null while the feed is still moving, or with too little data', () => {
+    expect(feedFreezeIndex([p(0, 1, 10), p(1, 1, 11), p(2, 1, 12)])).toBeNull()
+    expect(feedFreezeIndex([p(0, 1, 10), p(1, 1, 10)])).toBeNull()
+    expect(feedFreezeIndex([p(0, 1, 10), p(1, 1, 11), p(2, 1, null)])).toBeNull()
+  })
+})
+
+describe('gapArea', () => {
+  it('outlines the Base price forward and Wall Street\'s price back', () => {
+    const pts = [{ t: 0, pool: 10, feed: 10 }, { t: 1, pool: 9, feed: 10 }, { t: 2, pool: 8, feed: 10 }]
+    const scale = scaleSeries(pts, 100, 100, 0)
+    expect(gapArea(pts, 1, scale)).toBe('50,50 100,100 100,0 50,0')
+    expect(gapArea(pts, 2, scale)).toBe('')
   })
 })

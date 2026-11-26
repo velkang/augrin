@@ -4,6 +4,7 @@ import { readSparklines } from './history'
 import { readLatestGaps, type LatestGaps, type TickerGap } from './latest-gaps'
 import { poolOfTicker, TICKER_BY_NAME } from './tickers'
 import { readVolumes24h, type Volumes24h } from './volume'
+import { nextCallMs } from './calendar'
 
 export interface BoardRow extends TickerGap {
   readonly symbol: string
@@ -16,6 +17,8 @@ export interface BoardRow extends TickerGap {
 export interface Board extends Omit<LatestGaps, 'gaps'> {
   /** Share of the last 24 h covered by recorded swap logs (0–1). */
   readonly volumeCoverage: number
+  /** When Augrin's next calls go in (Sunday 19:30 ET). */
+  readonly nextCallMs: number
   readonly rows: readonly BoardRow[]
 }
 
@@ -63,6 +66,7 @@ export async function buildBoard(db: D1Database, nowMs: number): Promise<Board> 
   )
   return {
     market: latest.market,
+    nextCallMs: nextCallMs(nowMs),
     minuteTs: latest.minuteTs,
     snapshotAgeMinutes: latest.snapshotAgeMinutes,
     volumeCoverage: coverage,

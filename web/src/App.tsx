@@ -1,5 +1,6 @@
 import { Link } from './components/Link'
 import { useRoute } from './hooks/use-route'
+import type { Route } from './lib/route'
 import { BoardPage } from './pages/BoardPage'
 import { TickerPage } from './pages/TickerPage'
 import { CallsPage } from './pages/CallsPage'
@@ -7,29 +8,37 @@ import { AccuracyPage } from './pages/AccuracyPage'
 
 function NotFound() {
   return (
-    <>
+    <section className="page-hero">
       <h1>Page not found</h1>
       <p>
-        <Link href="/">Back to the board</Link>
+        <Link href="/">Back to the brief</Link>
       </p>
-    </>
+    </section>
   )
 }
+
+const NAV: readonly { readonly href: string; readonly label: string; readonly page: Route['page'] }[] = [
+  { href: '/', label: 'Brief', page: 'board' },
+  { href: '/calls', label: 'Calls', page: 'calls' },
+  { href: '/accuracy', label: 'Track record', page: 'accuracy' },
+]
 
 export function App() {
   const route = useRoute()
   return (
     <div className="shell">
-      <nav className="topbar">
-        <Link href="/" className="brand">
+      <header className="masthead">
+        <Link href="/" className="wordmark">
           Augrin
         </Link>
-        <span className="muted topbar-note">Weekend stock prices on Base</span>
-        <span className="topbar-links">
-          <Link href="/calls">Calls</Link>
-          <Link href="/accuracy">Accuracy</Link>
-        </span>
-      </nav>
+        <nav aria-label="Main">
+          {NAV.map((item) => (
+            <Link key={item.href} href={item.href} current={route.page === item.page}>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      </header>
       <main>
         {route.page === 'board' && <BoardPage />}
         {route.page === 'ticker' && <TickerPage key={route.ticker} ticker={route.ticker} />}

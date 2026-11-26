@@ -8,6 +8,8 @@ export type Market =
       readonly sessionOpenMs: number
       readonly lastCloseMs: number
       readonly nextOpenMs: number
+      /** Close of the next session (13:00 ET on early-close days). */
+      readonly nextCloseMs: number
       readonly closedHours: number
       readonly longWeekend: boolean
     }
@@ -37,6 +39,8 @@ export interface Board {
   readonly market: Market
   /** Share of the last 24 h covered by recorded swap logs (0–1). */
   readonly volumeCoverage: number
+  /** When Augrin's next calls go in (Sunday 19:30 ET). */
+  readonly nextCallMs: number
   readonly minuteTs: number | null
   readonly snapshotAgeMinutes: number | null
   readonly rows: readonly BoardRow[]
@@ -63,6 +67,7 @@ export interface TickerPage {
   readonly callLog: string
   readonly sinceTs: number
   readonly market: Market
+  readonly nextCallMs: number
   readonly volumeCoverage: number
   readonly row: BoardRow | null
   readonly history: readonly HistoryPoint[]

@@ -65,3 +65,25 @@ export function linePath(values: readonly { t: number; v: number | null }[], sca
   })
   return parts.filter((p): p is string => p !== null).join(' ')
 }
+
+/**
+ * Index of the last point where Wall Street's price (the feed) changed, if it then stayed flat to the end: the moment
+ * Wall Street stopped trading. null while the feed is still moving at the last point.
+ */
+export function feedFreezeIndex(points: readonly SeriesPoint[]): number | null {
+  const feeds = points.map((p) => p.feed)
+  const last = feeds.at(-1)
+  if (last === null || last === undefined || points.length < 3) return null
+  let i = feeds.length - 1
+  while (i > 0 && feeds[i - 1] === last) i--
+  return i < feeds.length - 2 ? i : null
+}
+
+/** Polygon between the Base price and the frozen Wall Street price, from the freeze to the end: the gap. */
+export function gapArea(points: readonly SeriesPoint[], from: number, scale: Scale): string {
+  const tail = points.slice(from).filter((p) => p.pool !== null && p.feed !== null)
+  if (tail.length < 2) return ''
+  const top = tail.map((p) => `${scale.x(p.t)},${scale.y(p.pool as number)}`)
+  const bottom = [...tail].reverse().map((p) => `${scale.x(p.t)},${scale.y(p.feed as number)}`)
+  return [...top, ...bottom].join(' ')
+}

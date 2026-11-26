@@ -1,5 +1,5 @@
 import {
-  CALENDAR_LAST_DAY, EARLY_CLOSE_MINUTE, LONG_WEEKEND_HOURS, MARKET_CLOSE_MINUTE, MARKET_OPEN_MINUTE, MARKET_TIME_ZONE,
+  CALENDAR_LAST_DAY, COMMIT_WINDOW_END_MINUTE, COMMIT_WINDOW_START_MINUTE, EARLY_CLOSE_MINUTE, LONG_WEEKEND_HOURS, MARKET_CLOSE_MINUTE, MARKET_OPEN_MINUTE, MARKET_TIME_ZONE,
   NYSE_EARLY_CLOSES, NYSE_HOLIDAYS,
 } from './config'
 
@@ -12,6 +12,8 @@ export type MarketStatus =
       readonly sessionOpenMs: number
       readonly lastCloseMs: number
       readonly nextOpenMs: number
+      /** Close of the next session (13:00 ET on early-close days). */
+      readonly nextCloseMs: number
       readonly closedHours: number
       readonly longWeekend: boolean
     }
@@ -76,7 +78,8 @@ export function marketStatus(nowMs: number): MarketStatus {
   }
   const lastSession = findSession(nowMs, -1, (s) => s.closeMs <= nowMs)
   const lastCloseMs = lastSession.closeMs
-  const nextOpenMs = findSession(nowMs, 1, (s) => s.openMs > nowMs).openMs
+  const next = findSession(nowMs, 1, (s) => s.openMs > nowMs)
+  const nextOpenMs = next.openMs
   const closedHours = (nextOpenMs - lastCloseMs) / HOUR_MS
   return {
     open: false,
@@ -84,6 +87,7 @@ export function marketStatus(nowMs: number): MarketStatus {
     sessionOpenMs: lastSession.openMs,
     lastCloseMs,
     nextOpenMs,
+    nextCloseMs: next.closeMs,
     closedHours,
     longWeekend: closedHours > LONG_WEEKEND_HOURS,
   }
@@ -99,3 +103,13 @@ const labelFormatter = new Intl.DateTimeFormat('en-US', { timeZone: MARKET_TIME_
 
 /** e.g. "Fri 3:59 PM ET". */
 export const formatEt = (ms: number): string => `${labelFormatter.format(ms).replace(/ /g, ' ')} ET`
+
+/** Start of the next Sunday commit window (19:30 ET), or of the current one while it is still open. */
+export function nextCallMs(nowMs: number): number {
+  for (let i = 0; i <= 7; i++) {
+    const p = etParts(nowMs + i * DAY_MS)
+    if (p.weekday !== 0) continue
+    if (nowMs < etToUtc(p.y, p.m, p.d, COMMIT_WINDOW_END_MINUTE)) return etToUtc(p.y, p.m, p.d, COMMIT_WINDOW_START_MINUTE)
+  }
+  throw new Error('market calendar: no Sunday within a week')
+}

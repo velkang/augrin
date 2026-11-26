@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { marketStatus, formatEt } from '../../src/calendar'
+import { marketStatus, formatEt, nextCallMs } from '../../src/calendar'
 
 const utc = (y: number, mo: number, d: number, h: number, mi = 0) => Date.UTC(y, mo - 1, d, h, mi)
 
@@ -12,6 +12,7 @@ describe('marketStatus', () => {
       sessionOpenMs: utc(2026, 11, 20, 14, 30),
       lastCloseMs: utc(2026, 11, 20, 21),
       nextOpenMs: utc(2026, 11, 23, 14, 30),
+      nextCloseMs: utc(2026, 11, 23, 21),
       closedHours: 65.5,
       longWeekend: false,
     })
@@ -68,5 +69,21 @@ describe('formatEt', () => {
   it('formats a time as weekday + 12-hour clock in ET', () => {
     expect(formatEt(utc(2026, 11, 20, 20, 59))).toBe('Fri 3:59 PM ET')
     expect(formatEt(utc(2026, 10, 30, 19, 5))).toBe('Fri 3:05 PM ET')
+  })
+})
+
+describe('nextCallMs', () => {
+  it('is the coming Sunday 19:30 ET, and stays on it while the commit window is open', () => {
+    // Thu Nov 26 2026 14:00 UTC (Thanksgiving) -> Sun Nov 29 19:30 EST = Mon 00:30 UTC
+    expect(nextCallMs(utc(2026, 11, 26, 14))).toBe(utc(2026, 11, 30, 0, 30))
+    expect(nextCallMs(utc(2026, 11, 30, 0, 40))).toBe(utc(2026, 11, 30, 0, 30))
+    expect(nextCallMs(utc(2026, 11, 30, 0, 55))).toBe(utc(2026, 12, 7, 0, 30))
+  })
+})
+
+describe('next session close', () => {
+  it('reports the early close of the next session', () => {
+    // Thanksgiving: next session is Fri Nov 27, closing 13:00 ET = 18:00 UTC
+    expect(marketStatus(utc(2026, 11, 26, 14))).toMatchObject({ phase: 'holiday', nextOpenMs: utc(2026, 11, 27, 14, 30), nextCloseMs: utc(2026, 11, 27, 18) })
   })
 })

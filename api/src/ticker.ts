@@ -18,6 +18,8 @@ export interface TickerPage {
   readonly callLog: Address
   readonly sinceTs: number
   readonly market: MarketStatus
+  /** When Augrin's next calls go in (Sunday 19:30 ET). */
+  readonly nextCallMs: number
   readonly volumeCoverage: number
   readonly row: BoardRow | null
   readonly history: readonly HistoryPoint[]
@@ -71,6 +73,7 @@ async function loadTickerPage(env: Env, ticker: string, symbol: string, nowMs: n
     callLog: CALL_LOG,
     sinceTs,
     market: board.market,
+    nextCallMs: board.nextCallMs,
     volumeCoverage: board.volumeCoverage,
     row: board.rows.find((r) => r.ticker === config.ticker) ?? null,
     history,

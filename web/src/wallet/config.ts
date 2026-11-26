@@ -25,8 +25,6 @@ const wagmiAdapter = new WagmiAdapter({
 
 export const walletConfig = wagmiAdapter.wagmiConfig
 
-const dark = typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches !== false
-
 /**
  * One familiar wallet picker (Jakob's law): browser wallets, Base Account and WalletConnect for phone wallets.
  * Everything that isn't connecting a wallet is off here: no email or social login, swaps, on-ramp, Reown analytics or
@@ -44,8 +42,9 @@ export const appKit = REOWN_PROJECT_ID
       enableWalletGuide: false,
       // Reown 1.8 registers Base Account but doesn't list it; featuring its wallet-directory id puts it first.
       featuredWalletIds: [BASE_ACCOUNT_WALLET_ID],
-      themeMode: dark ? 'dark' : 'light',
-      themeVariables: { '--w3m-accent': '#f5b544', '--w3m-border-radius-master': '2px' },
+      // The brief's paper-and-ink look: light, ink accent, square corners.
+      themeMode: 'light',
+      themeVariables: { '--w3m-accent': '#16140f', '--w3m-border-radius-master': '0px', '--w3m-font-family': "'Inter Tight', system-ui, sans-serif" },
     })
   : null
 

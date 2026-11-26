@@ -1,49 +1,59 @@
-import { BoardRowView } from '../components/BoardRowView'
-import { MarketBanner } from '../components/MarketBanner'
+import { Dateline } from '../components/brief/Dateline'
+import { GapChart } from '../components/brief/GapChart'
+import { Watch } from '../components/brief/Watch'
+import { useNow } from '../hooks/use-now'
 import { usePolling } from '../hooks/use-polling'
+import { briefStory, countdownWords, etLabel, oneToWatch } from '../lib/brief'
 import type { Board } from '../lib/types'
 
 const REFRESH_MS = 30_000
-const SKELETON_ROWS = 10
 
 function Skeleton() {
   return (
-    <ul className="rows" aria-busy="true" aria-label="Loading prices">
-      {Array.from({ length: SKELETON_ROWS }, (_, i) => (
-        <li key={i} className="row row-skeleton" />
-      ))}
-    </ul>
+    <div aria-busy="true" aria-label="Loading the brief">
+      <div className="skeleton skeleton-hero" />
+      <div className="skeleton skeleton-rows" />
+    </div>
   )
 }
 
+function Hero({ board, nowMs }: { readonly board: Board; readonly nowMs: number }) {
+  const story = briefStory(board.rows, board.market)
+  return (
+    <section className="brief-hero">
+      <div>
+        <p className="kicker">{story.kicker}</p>
+        <h1>{story.headline}</h1>
+        <p className="lede">{story.lede}</p>
+      </div>
+      <aside className="call-aside" aria-label="Augrin's next calls">
+        <span className="muted">Augrin's calls</span>
+        <span className="when">{etLabel(board.nextCallMs)}</span>
+        <span className="muted">{countdownWords(board.nextCallMs - nowMs)}</span>
+      </aside>
+    </section>
+  )
+}
+
+/** The weekend brief: the news in one headline, every gap on one chart, the one to watch and what happens next. */
 export function BoardPage() {
   const { data, error } = usePolling<Board>('/api/board', REFRESH_MS)
-  const marketOpen = data?.market.open ?? false
+  const nowMs = useNow(60_000)
+  const watch = data ? oneToWatch(data.rows) : null
   return (
     <>
-      <header className="hero">
-        <h1>Which way will Wall Street open?</h1>
-        <p className="muted">
-          Coinbase stock tokens trade on Base around the clock. When Wall Street is closed, their price against the last oracle price
-          shows where the market is leaning.
-        </p>
-        {data && <MarketBanner market={data.market} />}
-      </header>
+      {data && <Dateline market={data.market} nowMs={nowMs} />}
       {error && <p className="error" role="alert">{data ? `Showing the last prices we have. ${error}` : error}</p>}
       {!data && !error && <Skeleton />}
       {data && data.rows.length === 0 && <p className="muted">No prices recorded yet.</p>}
       {data && data.rows.length > 0 && (
         <>
-          {marketOpen && <p className="quiet">Market open: the oracle is live, so the gap is small. The board lights up after the close.</p>}
-          <ul className="rows">
-            {data.rows.map((row) => (
-              <BoardRowView key={row.ticker} row={row} marketOpen={marketOpen} />
-            ))}
-          </ul>
-          <p className="footnote muted">
-            Base price: Aerodrome pool on Base. Oracle price: Chainlink, which holds its last value while the market is closed. Gap = Base
-            price ÷ oracle price − 1. Depth is what the pool holds, read onchain every minute; a gap only counts when the pool
-            holds at least $200K.
+          <Hero board={data} nowMs={nowMs} />
+          <GapChart rows={data.rows} />
+          {watch && !data.market.open && <Watch row={watch} market={data.market} nextCallMs={data.nextCallMs} nowMs={nowMs} />}
+          <p className="footnote">
+            <span>Gap = Base price ÷ Wall Street's last price − 1. At 1% or more it called the open 46 of 55 times in testing.</span>
+            <span>Not advice. Not for US persons.</span>
           </p>
         </>
       )}

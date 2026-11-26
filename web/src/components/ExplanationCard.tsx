@@ -75,7 +75,8 @@ export function ExplanationCard({ ticker }: { readonly ticker: string }) {
       </section>
     )
   }
-  if (!data) return <section className="explain explain-loading" aria-busy="true" aria-label="Loading the explanation" />
+  // Quiet (no trigger, nothing earlier): "Where it stands" already says why there's no explanation.
+  if (!data || (data.status === 'quiet' && !data.explanation && !data.note)) return null
   const e = data.explanation
   const trigger = data.trigger ?? e?.trigger ?? null
   return (
