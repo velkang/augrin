@@ -4,6 +4,7 @@ packages:
   - web
 
 allowBuilds:
+  '@reown/appkit': false
   esbuild: true
   workerd: true
 confirmModulesPurge: false

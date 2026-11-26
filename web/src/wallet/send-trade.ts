@@ -1,8 +1,9 @@
 import { getCapabilities, sendCalls, sendTransaction, waitForCallsStatus, waitForTransactionReceipt } from 'wagmi/actions'
 import { base } from 'wagmi/chains'
 import type { Hex } from 'viem'
-import { swapCalls, swapGas } from '../lib/trade'
+import { BUILDER_CODE_SUFFIX, swapCalls, swapGas } from '../lib/trade'
 import type { TradeQuote } from '../lib/types'
+import type { SendStep } from '../lib/trade-button'
 import { walletConfig } from './config'
 
 /** How long to wait for Base to include the trade before saying "submitted, still pending" (never "failed"). */
@@ -28,19 +29,31 @@ async function batchesAtomically(): Promise<boolean> {
  * transactions: the approval is mined before the swap is sent with 0x's gas estimate (a wallet estimating the swap
  * earlier would fail without the allowance). Throws only before the swap reaches the wallet.
  */
-export async function submitTrade(quote: TradeQuote): Promise<Submitted> {
+export async function submitTrade(quote: TradeQuote, onStep: (step: SendStep) => void = () => undefined): Promise<Submitted> {
   const calls = swapCalls(quote)
   if (await batchesAtomically()) {
-    const { id } = await sendCalls(walletConfig, { calls: calls.map((c) => ({ to: c.to, data: c.data, value: c.value })), chainId: base.id })
+    onStep('confirm')
+    const { id } = await sendCalls(walletConfig, {
+      calls: calls.map((c) => ({ to: c.to, data: c.data, value: c.value })),
+      chainId: base.id,
+      // The wallet builds the outer batch tx; ERC-8021 attribution reads the code from its end, so ask the wallet to
+      // append it there. Optional: wallets without the capability still send (the code then sits inside the batch).
+      capabilities: { dataSuffix: { value: BUILDER_CODE_SUFFIX, optional: true } },
+    })
     return { kind: 'batch', id }
   }
   const swap = calls[calls.length - 1]
   const sendSwap = () => sendTransaction(walletConfig, { to: swap.to, data: swap.data, value: 0n, gas: swapGas(quote), chainId: base.id })
-  if (calls.length === 1) return { kind: 'tx', hash: await sendSwap() }
+  if (calls.length === 1) {
+    onStep('confirm')
+    return { kind: 'tx', hash: await sendSwap() }
+  }
   const approve = calls[0]
+  onStep('approve')
   const approveHash = await sendTransaction(walletConfig, { to: approve.to, data: approve.data, chainId: base.id })
   const receipt = await waitForTransactionReceipt(walletConfig, { hash: approveHash, chainId: base.id, timeout: CONFIRM_TIMEOUT_MS })
   if (receipt.status !== 'success') throw new Error('The approval reverted.')
+  onStep('swap')
   return { kind: 'tx', hash: await sendSwap() }
 }
 

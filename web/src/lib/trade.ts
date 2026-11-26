@@ -5,6 +5,8 @@ import type { TradeQuote, TradeSide } from './types'
 /** Pinned here too, so a wrong server answer can't point the wallet elsewhere. */
 export const USDC: Address = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
 export const ALLOWANCE_HOLDER: Address = '0x0000000000001fF3684f28c67538d4D072C22734'
+/** Augrin's Builder Code as an ERC-8021 data suffix (same as @augrin/chain BUILDER_CODE_SUFFIX; a test checks). */
+export const BUILDER_CODE_SUFFIX: Hex = '0x62635f38646561396379760b0080218021802180218021802180218021'
 /** Headroom on 0x's gas estimate for wallets that send approve and swap one by one. */
 const GAS_HEADROOM_PCT = 130n
 
@@ -15,9 +17,45 @@ export const QUOTE_TTL_MS = 30_000
 
 export const decimalsOf = (side: TradeSide): number => (side === 'buy' ? USDC_DECIMALS : STOCK_DECIMALS)
 
+/**
+ * Postel's law: accept "$1,250", "25 usdc" or " 0.5 " and keep only the number. Commas go only when they group
+ * thousands; "1,5" stays as typed and is rejected, never read as 15.
+ */
+export function normalizeAmount(text: string): string {
+  const bare = text.replace(/[$\s]/g, '').replace(/(usdc|usd)$/i, '')
+  return /^\d{1,3}(,\d{3})+(\.\d+)?$/.test(bare) ? bare.replace(/,/g, '') : bare
+}
+
+/** Raw units → shortest exact decimal text, e.g. 150000000n at 8 dp → "1.5". */
+export function unitsToText(units: bigint, decimals: number): string {
+  const text = units.toString().padStart(decimals + 1, '0')
+  const whole = text.slice(0, -decimals)
+  const fraction = text.slice(-decimals).replace(/0+$/, '')
+  return fraction ? `${whole}.${fraction}` : whole
+}
+
+export interface QuickAmount {
+  readonly label: string
+  readonly amount: string
+}
+
+/** A few sensible amounts as big tap targets (Hick's and Fitts's laws). Buys in USDC; sells as shares of the balance. */
+export function quickAmounts(side: TradeSide, balance: bigint | null): readonly QuickAmount[] {
+  if (side === 'buy') {
+    const fixed = [10, 50, 100].map((n) => ({ label: `$${n}`, amount: String(n) }))
+    return balance && balance > 0n ? [...fixed, { label: 'Max', amount: unitsToText(balance, USDC_DECIMALS) }] : fixed
+  }
+  if (!balance || balance <= 0n) return []
+  return [
+    { label: '25%', amount: unitsToText(balance / 4n, STOCK_DECIMALS) },
+    { label: '50%', amount: unitsToText(balance / 2n, STOCK_DECIMALS) },
+    { label: 'Max', amount: unitsToText(balance, STOCK_DECIMALS) },
+  ]
+}
+
 /** null when the typed amount can be quoted; otherwise what to fix. The API enforces the USDC limits. */
 export function validAmount(text: string, side: TradeSide): string | null {
-  const trimmed = text.trim()
+  const trimmed = normalizeAmount(text)
   if (trimmed === '') return 'Enter an amount'
   const match = /^(\d{1,9})(?:\.(\d+))?$/.exec(trimmed)
   if (!match) return 'Enter a number like 25 or 0.5'
@@ -32,9 +70,9 @@ export interface QuoteParams {
   readonly taker: Address
 }
 
-/** `declared=1`: the user ticked "I am not a US person" (the API also blocks US visitors by country). */
+/** `declared=1`: the user said in onboarding they're not a US person (the API also blocks US visitors by country). */
 export const quotePath = ({ ticker, side, amount, taker }: QuoteParams): string =>
-  `/api/trade/quote?${new URLSearchParams({ ticker, side, amount: amount.trim(), taker, declared: '1' })}`
+  `/api/trade/quote?${new URLSearchParams({ ticker, side, amount: normalizeAmount(amount), taker, declared: '1' })}`
 
 /** Raw token units → grouped decimal string with `places` decimals. */
 export function formatUnits(raw: string, decimals: number, places: number): string {
@@ -44,7 +82,7 @@ export function formatUnits(raw: string, decimals: number, places: number): stri
 
 /** Typed amount → raw units string (call only after validAmount passed). */
 export function toUnits(text: string, side: TradeSide): string {
-  const [whole, fraction = ''] = text.trim().split('.')
+  const [whole, fraction = ''] = normalizeAmount(text).split('.')
   return BigInt(whole + fraction.padEnd(decimalsOf(side), '0')).toString()
 }
 

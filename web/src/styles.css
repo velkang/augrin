@@ -184,26 +184,73 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-
 .call-row-sub { font-size: 12px; margin-top: 4px; }
 .call-row-sub a { color: var(--muted); }
 
-.trade { margin: 16px 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.trade h2 { font-size: 16px; margin: 0 0 10px; }
-.button { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
-.button:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Trade (Laws of UX: Fitts — 48px targets, full-width primary at the bottom; Von Restorff — one accent action;
+   proximity — balance sits by the input; chunking — one large number, details folded away). */
+.trade { position: relative; margin: 16px 0; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.trade h2 { font-size: 16px; margin: 0 0 12px; }
+.trade-head { position: absolute; top: 12px; right: 16px; }
+.button { min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; transition: transform 80ms ease, opacity 120ms ease; }
+.button:active:not(:disabled) { transform: scale(0.98); }
+.button:disabled { opacity: 0.55; cursor: not-allowed; }
+.button:focus-visible, .chip:focus-visible, .seg:focus-visible, .wallet-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .button-primary { background: var(--accent); border-color: var(--accent); color: #15181d; }
-.link-button { background: none; border: 0; padding: 0; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }
-.trade-declare { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; margin: 0 0 12px; }
-.trade-declare input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; }
-.trade-connect { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-.trade-wallet { margin: 0 0 12px; font-size: 14px; }
-.trade-form { display: grid; gap: 10px; }
-.trade-sides { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; width: fit-content; }
-.seg { min-height: 40px; padding: 0 18px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.button-wide { width: 100%; }
+.link-button { background: none; border: 0; padding: 4px 0; min-height: 32px; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }
+
+.wallet-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.wallet-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--up); }
+
+.trade-form { display: grid; gap: 12px; }
+.trade-sides { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.seg { min-height: 44px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
 .seg-on { background: var(--flat-bg); color: var(--text); }
-.trade-amount { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-.trade-amount input { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 18px; font-variant-numeric: tabular-nums; }
+.seg:disabled { cursor: not-allowed; }
+.trade-amount { display: grid; gap: 6px; }
+.trade-amount-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.trade-input { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
+.trade-input:focus-within { border-color: var(--accent); }
+.trade-input input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; outline: none; }
+.trade-input input[aria-invalid='true'] { color: var(--down); }
+.trade-unit { font-weight: 600; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { min-height: 40px; min-width: 56px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.chip:hover { border-color: var(--muted); }
+
+.quote { min-height: 96px; padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); transition: opacity 150ms ease; }
+.quote-loading { background: linear-gradient(90deg, var(--bg), var(--line), var(--bg)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+.quote-stale { opacity: 0.6; }
+.quote-label { margin: 0; font-size: 13px; }
+.quote-main { margin: 2px 0; font-size: 26px; font-weight: 700; }
+.quote-line { margin: 0; font-size: 13px; color: var(--muted); }
+.tone-caution { color: var(--accent); font-weight: 600; }
+.quote-details { margin-top: 8px; font-size: 13px; }
+.quote-details summary { cursor: pointer; color: var(--muted); min-height: 32px; display: flex; align-items: center; }
 .trade-rows { margin: 4px 0 0; display: grid; gap: 6px; }
-.trade-rows div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.trade-rows div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .trade-rows dt { color: var(--muted); }
 .trade-rows dd { margin: 0; text-align: right; font-weight: 600; }
 .trade-note, .trade-fine { font-size: 13px; margin: 0; }
+.trade-note p { margin: 0 0 4px; }
 .trade-fine { margin-top: 12px; }
-.trade-done { font-weight: 600; color: var(--up); margin: 0; }
+
+.trade-done { text-align: center; padding: 12px 0 4px; }
+.trade-done-check { width: 48px; height: 48px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; color: var(--up); background: var(--up-bg); }
+.trade-done-title { font-weight: 700; margin: 0 0 8px; }
+.trade-done-links { display: flex; justify-content: center; gap: 16px; align-items: center; margin: 0; }
+
+.onboard { width: min(440px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); }
+.onboard::backdrop { background: rgba(0, 0, 0, 0.55); }
+.onboard h2 { font-size: 20px; margin: 8px 0 8px; }
+.onboard-step { margin: 0; font-size: 12px; }
+.onboard-progress { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.onboard-bar { height: 4px; border-radius: 2px; background: var(--line); }
+.onboard-bar-on { background: var(--accent); }
+.onboard-points { margin: 8px 0 16px; padding-left: 18px; display: grid; gap: 8px; }
+.onboard-choices { display: grid; gap: 10px; margin: 12px 0 4px; }
+.onboard-close { display: block; margin: 8px auto 0; }
+
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .quote-loading { animation: none; }
+  .button { transition: none; }
+}

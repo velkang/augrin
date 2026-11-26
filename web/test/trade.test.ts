@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { decodeFunctionData, erc20Abi } from 'viem'
 import { ALLOWANCE_HOLDER as CHAIN_HOLDER, BUILDER_CODE_SUFFIX, USDC as CHAIN_USDC } from '@augrin/chain'
-import { ALLOWANCE_HOLDER, formatUnits, isQuoteFresh, quoteMismatch, quotePath, quoteRows, swapCalls, swapGas, toUnits, USDC as WEB_USDC, validAmount } from '../src/lib/trade'
-import { BUILDER_CODE_SUFFIX as WEB_SUFFIX } from '../src/wallet/config'
+import { ALLOWANCE_HOLDER, formatUnits, isQuoteFresh, quoteMismatch, quotePath, quoteRows, swapCalls, swapGas, toUnits, USDC as WEB_USDC, validAmount, BUILDER_CODE_SUFFIX as WEB_SUFFIX } from '../src/lib/trade'
 import type { TradeQuote } from '../src/lib/types'
 
 const USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
