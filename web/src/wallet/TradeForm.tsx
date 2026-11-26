@@ -12,10 +12,12 @@ import { isLocked, useTrade } from './use-trade'
 interface Props {
   readonly ticker: string
   readonly symbol: string
+  /** Side to start on (the terminal's B and S keys). */
+  readonly initialSide?: TradeSide
 }
 
-export function TradeForm({ ticker, symbol }: Props) {
-  const [side, setSide] = useState<TradeSide>('buy')
+export function TradeForm({ ticker, symbol, initialSide = 'buy' }: Props) {
+  const [side, setSide] = useState<TradeSide>(initialSide)
   const [amount, setAmount] = useState('')
   const { state, taker, connected, confirm, startOver, retry } = useTrade({ ticker, side, amount })
   const stockToken = TICKERS.find((t) => t.ticker === ticker)?.token ?? null

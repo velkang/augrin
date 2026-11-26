@@ -138,3 +138,13 @@ export function featurePaths(values: readonly number[], wall: number | null, wid
   const pool = values.map((v, i) => `${i === 0 ? 'M' : 'L'}${Math.round(i * step * 10) / 10},${y(v)}`).join(' ')
   return { pool, wallY: wall === null ? null : y(wall) }
 }
+
+/** Compact countdown for dense views: "3d 6h", "20h 50m", "12m", "now". */
+export function shortCountdown(ms: number): string {
+  if (ms <= 60_000) return 'now'
+  const minutes = Math.floor(ms / 60_000)
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor((minutes % 1440) / 60)
+  if (days > 0) return `${days}d ${hours}h`
+  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`
+}

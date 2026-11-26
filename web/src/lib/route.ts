@@ -1,12 +1,13 @@
 export type Route =
   | { readonly page: 'board' }
+  | { readonly page: 'terminal' }
   | { readonly page: 'ticker'; readonly ticker: string }
   | { readonly page: 'calls' }
   | { readonly page: 'accuracy' }
   | { readonly page: 'not-found' }
 
 const TICKER_PATH = /^\/t\/([A-Za-z]{1,10})\/?$/
-const STATIC: Readonly<Record<string, Route>> = { '/calls': { page: 'calls' }, '/accuracy': { page: 'accuracy' } }
+const STATIC: Readonly<Record<string, Route>> = { '/terminal': { page: 'terminal' }, '/calls': { page: 'calls' }, '/accuracy': { page: 'accuracy' } }
 
 export function parseRoute(pathname: string): Route {
   if (pathname === '/' || pathname === '') return { page: 'board' }

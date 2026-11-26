@@ -2,6 +2,7 @@ import { Link } from './components/Link'
 import { useRoute } from './hooks/use-route'
 import type { Route } from './lib/route'
 import { BoardPage } from './pages/BoardPage'
+import { TerminalPage } from './pages/TerminalPage'
 import { TickerPage } from './pages/TickerPage'
 import { CallsPage } from './pages/CallsPage'
 import { AccuracyPage } from './pages/AccuracyPage'
@@ -19,6 +20,7 @@ function NotFound() {
 
 const NAV: readonly { readonly href: string; readonly label: string; readonly page: Route['page'] }[] = [
   { href: '/', label: 'Brief', page: 'board' },
+  { href: '/terminal', label: 'Terminal', page: 'terminal' },
   { href: '/calls', label: 'Calls', page: 'calls' },
   { href: '/accuracy', label: 'Track record', page: 'accuracy' },
 ]
@@ -26,7 +28,7 @@ const NAV: readonly { readonly href: string; readonly label: string; readonly pa
 export function App() {
   const route = useRoute()
   return (
-    <div className="shell">
+    <div className={`shell${route.page === 'terminal' ? ' shell-wide' : ''}`}>
       <header className="masthead">
         <Link href="/" className="wordmark">
           Augrin
@@ -41,6 +43,7 @@ export function App() {
       </header>
       <main>
         {route.page === 'board' && <BoardPage />}
+        {route.page === 'terminal' && <TerminalPage />}
         {route.page === 'ticker' && <TickerPage key={route.ticker} ticker={route.ticker} />}
         {route.page === 'calls' && <CallsPage />}
         {route.page === 'accuracy' && <AccuracyPage />}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { briefStory, companyOf, countdownWords, featurePaths, gapBar, nextSteps, oneToWatch } from '../src/lib/brief'
+import { briefStory, companyOf, countdownWords, featurePaths, gapBar, nextSteps, oneToWatch, shortCountdown } from '../src/lib/brief'
 import type { BoardRow, Market } from '../src/lib/types'
 
 const row = (ticker: string, gap: number | null, o: Partial<BoardRow> = {}): BoardRow => ({
@@ -111,5 +111,14 @@ describe('featurePaths', () => {
     expect(featurePaths([10, 12], 14, 100, 100, 0)).toEqual({ pool: 'M0,100 L100,50', wallY: 0 })
     expect(featurePaths([10, 12], null, 100, 100, 0)).toEqual({ pool: 'M0,100 L100,0', wallY: null })
     expect(featurePaths([10], 14, 100, 100)).toEqual({ pool: '', wallY: null })
+  })
+})
+
+describe('shortCountdown', () => {
+  it('stays short at every scale', () => {
+    expect(shortCountdown((78 * 60 + 50) * 60_000)).toBe('3d 6h')
+    expect(shortCountdown((20 * 60 + 50) * 60_000)).toBe('20h 50m')
+    expect(shortCountdown(12 * 60_000)).toBe('12m')
+    expect(shortCountdown(0)).toBe('now')
   })
 })
