@@ -23,6 +23,12 @@ export function hitRateText(t: Tally): string {
   return `${t.hit} of ${settled} (${Math.round((t.hit / settled) * 100)}%)`
 }
 
+/** The post text for sharing a call, e.g. "Augrin called SanDisk lower for the open. Called it." */
+export function callShareText(call: CallView, company: string): string {
+  const verdict = call.outcome === 'pending' ? 'Settles at the open, onchain.' : `${outcomeLabel(call.outcome).text.replace(/^[^A-Za-z]+/, '')}.`
+  return `Augrin called ${company} ${call.direction === 'up' ? 'higher' : 'lower'} for the open. ${verdict}`
+}
+
 /** Shown on the ticker page: a pending call, or one settled in the last three days. */
 export function isRecentCall(call: CallView, nowMs: number): boolean {
   if (call.outcome === 'pending') return true

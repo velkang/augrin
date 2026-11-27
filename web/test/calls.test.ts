@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basescanTx, callHeadline, hitRateText, isRecentCall, outcomeLabel } from '../src/lib/calls'
+import { basescanTx, callHeadline, callShareText, hitRateText, isRecentCall, outcomeLabel } from '../src/lib/calls'
 import type { CallView } from '../src/lib/types'
 
 const call = (o: Partial<CallView> = {}): CallView => ({
@@ -50,5 +50,13 @@ describe('basescanTx', () => {
     expect(basescanTx(null)).toBeNull()
     expect(basescanTx('0xabc')).toBeNull()
     expect(basescanTx(`javascript:alert(1)//${'a'.repeat(64)}`)).toBeNull()
+  })
+})
+
+describe('callShareText', () => {
+  it('says what was called and how it went', () => {
+    expect(callShareText(call({ direction: 'down', outcome: 'hit' }), 'SanDisk')).toBe('Augrin called SanDisk lower for the open. Called it.')
+    expect(callShareText(call({ direction: 'up', outcome: 'miss' }), 'NVIDIA')).toBe('Augrin called NVIDIA higher for the open. Missed.')
+    expect(callShareText(call({ direction: 'up', outcome: 'pending' }), 'Apple')).toBe('Augrin called Apple higher for the open. Settles at the open, onchain.')
   })
 })

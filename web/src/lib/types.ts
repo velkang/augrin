@@ -177,3 +177,16 @@ export interface TradeQuote {
   readonly builderCode: string
   readonly tx: { readonly to: `0x${string}`; readonly data: `0x${string}`; readonly value: '0'; readonly gas: string | null }
 }
+
+/** A share card's frozen data (GET /api/cards/:id). */
+export type CardData =
+  | { readonly kind: 'brief'; readonly id: string; readonly createdAt: number; readonly market: Market; readonly nextCallMs: number; readonly rows: readonly BoardRow[] }
+  | { readonly kind: 'stock'; readonly id: string; readonly createdAt: number; readonly market: Market; readonly nextCallMs: number; readonly row: BoardRow }
+  | { readonly kind: 'call'; readonly id: string; readonly createdAt: number; readonly call: CallView }
+
+/** POST /api/cards. */
+export interface CardLinks {
+  readonly id: string
+  readonly shareUrl: string
+  readonly imageUrl: string
+}

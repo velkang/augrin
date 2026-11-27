@@ -4,6 +4,7 @@ import { PriceChart } from '../components/PriceChart'
 import { ExplanationCard } from '../components/ExplanationCard'
 import { CallCard, PreOpenCard } from '../components/CallCard'
 import { TradeCard } from '../components/TradeCard'
+import { ShareButton } from '../components/ShareButton'
 import { CallRule, Standing } from '../components/ticker/Standing'
 import { useNow } from '../hooks/use-now'
 import { usePolling } from '../hooks/use-polling'
@@ -75,6 +76,14 @@ function Hero({ data }: { readonly data: TickerData }) {
         )}
       </p>
       {row && <p className="ticker-sentence">{sentence(row)}</p>}
+      {row?.gap != null && row.status === 'ok' && (
+        <p className="share-row">
+          <ShareButton
+            request={{ kind: 'stock', ticker: data.ticker }}
+            text={`${companyOf(data.ticker)} is ${signed(row.gap)} against Wall Street's last price on Base.`}
+          />
+        </p>
+      )}
     </header>
   )
 }

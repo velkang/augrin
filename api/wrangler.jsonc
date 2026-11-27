@@ -3,6 +3,8 @@
   "name": "augrin-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
+  // @cloudflare/puppeteer (Browser Run, for share cards) needs Node.js APIs.
+  "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   "triggers": { "crons": ["* * * * *", "*/2 * * * *"] },
   "d1_databases": [
@@ -14,6 +16,14 @@
     }
   ],
   "vars": { "BASE_RPC_URL": "https://base-rpc.publicnode.com" },
+  // Share cards: frozen card data (JSON) and rendered images (PNG). Free tier: 10 GB.
+  "r2_buckets": [{ "binding": "CARDS", "bucket_name": "augrin-cards" }],
+  // Browser Run screenshots a card page once per card (free plan: 10 browser-minutes a day).
+  "browser": { "binding": "BROWSER" },
   // 0x quotes per IP (Workers Rate Limiting; the namespace id is ours to pick, unique per account).
-  "ratelimits": [{ "name": "TRADE_LIMITER", "namespace_id": "4201", "simple": { "limit": 20, "period": 60 } }]
+  "ratelimits": [
+    { "name": "TRADE_LIMITER", "namespace_id": "4201", "simple": { "limit": 20, "period": 60 } },
+    // New share cards per IP: each may cost a few seconds of Browser Run.
+    { "name": "CARD_LIMITER", "namespace_id": "4202", "simple": { "limit": 10, "period": 60 } }
+  ]
 }

@@ -1,6 +1,7 @@
 import { Dateline } from '../components/brief/Dateline'
 import { GapChart } from '../components/brief/GapChart'
 import { Watch } from '../components/brief/Watch'
+import { ShareButton } from '../components/ShareButton'
 import { useNow } from '../hooks/use-now'
 import { usePolling } from '../hooks/use-polling'
 import { briefStory, countdownWords, etLabel, oneToWatch } from '../lib/brief'
@@ -25,6 +26,9 @@ function Hero({ board, nowMs }: { readonly board: Board; readonly nowMs: number 
         <p className="kicker">{story.kicker}</p>
         <h1>{story.headline}</h1>
         <p className="lede">{story.lede}</p>
+        <p className="share-row">
+          <ShareButton request={{ kind: 'brief' }} text={story.headline} label="Share the brief" />
+        </p>
       </div>
       <aside className="call-aside" aria-label="Augrin's next calls">
         <span className="muted">Augrin's calls</span>

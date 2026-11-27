@@ -332,3 +332,43 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 .side-facts dt { font-size: 12px; color: var(--muted); }
 .side-facts dd { margin: 2px 0 0; font-weight: 600; }
 .side-panel .trade { border-bottom: 0; }
+
+/* Share cards: 1200×630, screenshotted by Browser Run (the brief's paper and ink, at poster size) */
+.card-stage { width: 1200px; height: 630px; overflow: hidden; }
+.card { box-sizing: border-box; width: 1200px; height: 630px; padding: 44px 60px 36px; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
+.card-top { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.card-mark { font-family: var(--serif); font-size: 40px; line-height: 1; }
+.card-kicker { font-size: 18px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.card-body { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+.card-foot { display: flex; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 18px; color: var(--muted); }
+.card-split { display: grid; grid-template-columns: 1.25fr 1fr; gap: 48px; align-items: center; }
+.card-headline { margin: 0 0 18px; font-family: var(--serif); font-weight: 400; font-size: 76px; line-height: 0.98; letter-spacing: -0.015em; }
+.card-lede { margin: 0; font-size: 24px; line-height: 1.4; color: var(--ink-2); }
+.card-gaps { list-style: none; margin: 0; padding: 0; }
+.card-gaps li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 86px; align-items: center; gap: 14px; height: 46px; border-top: 1px solid var(--rule-soft); }
+.card-gap-name { font-weight: 600; font-size: 19px; white-space: nowrap; }
+.card-gap-track { position: relative; height: 16px; }
+.card-gap-track::before { content: ''; position: absolute; left: 50%; top: -14px; bottom: -14px; width: 1px; background: var(--ink); }
+.card-gap-track .gap-line { top: -14px; bottom: -14px; }
+.card-gap-track .gap-bar { top: 1px; height: 14px; }
+.card-gap-value { text-align: right; font-weight: 700; font-size: 19px; font-variant-numeric: tabular-nums; }
+.card-stock { display: flex; flex-direction: column; gap: 6px; }
+.card-name { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 96px; line-height: 0.95; }
+.card-quote { margin: 0; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+.card-quote > span:first-child { font-size: 54px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.card-quote-text { font-size: 24px; color: var(--ink-2); }
+.card-chart { display: block; width: 100%; height: 170px; margin: 14px 0 8px; }
+.card-note { margin: 10px 0 0; font-size: 21px; color: var(--ink-2); }
+.card-verdict { margin: 0 0 14px; font-size: 44px; font-weight: 700; }
+
+/* Share */
+.share-row { margin: 18px 0 0; }
+.share { display: inline-flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.share-button { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--ink); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.share-button:hover { background: var(--ink); color: var(--paper); }
+.share-button:disabled { opacity: 0.6; cursor: wait; }
+.share-x { background: var(--ink); color: var(--paper); }
+.share-x:hover { background: #2a2620; }
+.share-link { font-size: 14px; color: var(--muted); }
+.share-error { font-size: 13px; color: var(--down); }
+.call-links .share-button { min-height: 32px; }

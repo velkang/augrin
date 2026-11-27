@@ -1,4 +1,6 @@
-import { callHeadline, isRecentCall, outcomeLabel } from '../lib/calls'
+import { callHeadline, callShareText, isRecentCall, outcomeLabel } from '../lib/calls'
+import { companyOf } from '../lib/brief'
+import { ShareButton } from './ShareButton'
 import { formatGap, formatPrice } from '../lib/format'
 import type { CallView, PreOpenRead } from '../lib/types'
 import { Link } from './Link'
@@ -36,6 +38,7 @@ export function CallCard({ call, nowMs }: { readonly call: CallView | null; read
         <Link href="/calls">All calls</Link>
         <TxLink hash={call.commitTx} label="Committed onchain" />
         <TxLink hash={call.resolveTx} label="Settled onchain" />
+        <ShareButton request={{ kind: 'call', callId: call.callId }} text={callShareText(call, companyOf(call.ticker))} label="Share this call" />
       </p>
     </section>
   )

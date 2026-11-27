@@ -9,6 +9,7 @@ import { readRecentRuns } from './run-log'
 import { readLatestGaps } from './latest-gaps'
 import { cachedTrackRecord } from './calls/track-record'
 import { tradeQuoteRoute } from './trade/trade-route'
+import { createCardRoute, getCardRoute } from './cards/card-route'
 
 export const api = new Hono<{ Bindings: Env }>().basePath('/api')
 
@@ -60,6 +61,10 @@ api.get('/calls', async (c) => c.json({ success: true, data: await cachedTrackRe
 
 /** A 0x swap quote with Augrin's fee, Builder Code, price-impact limit, token-policy checks and US block. */
 api.get('/trade/quote', tradeQuoteRoute)
+
+/** Share cards: make one for this moment, then fetch its frozen data or its image. */
+api.post('/cards', createCardRoute)
+api.get('/cards/:name', getCardRoute)
 
 api.get('/runs', async (c) => c.json({ success: true, data: await readRecentRuns(c.env.DB) }))
 

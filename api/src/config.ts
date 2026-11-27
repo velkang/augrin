@@ -128,3 +128,9 @@ export const TRADE_MAX_USDC = 5_000
  * unknown (XX), from Cloudflare's request.cf.country. A request with no country at all is refused too.
  */
 export const TRADE_BLOCKED_COUNTRIES: readonly string[] = Object.freeze(['US', 'PR', 'GU', 'VI', 'AS', 'MP', 'UM', 'T1', 'XX'])
+
+/** Share cards (Day 7): the public site, the card size X and others preview (1.91:1), and render limits. */
+export const SITE_URL = 'https://augrin.velkan.xyz'
+export const CARD_WIDTH = 1200
+export const CARD_HEIGHT = 630
+export const CARD_RENDER_TIMEOUT_MS = 20_000

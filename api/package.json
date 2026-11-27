@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@augrin/chain": "workspace:*",
+    "@cloudflare/puppeteer": "1.4.0",
     "hono": "^4.13.19",
     "viem": "^2.58.4"
   },

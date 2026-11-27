@@ -3,6 +3,7 @@ import { useRoute } from './hooks/use-route'
 import type { Route } from './lib/route'
 import { BoardPage } from './pages/BoardPage'
 import { TerminalPage } from './pages/TerminalPage'
+import { CardPage } from './pages/CardPage'
 import { TickerPage } from './pages/TickerPage'
 import { CallsPage } from './pages/CallsPage'
 import { AccuracyPage } from './pages/AccuracyPage'
@@ -27,6 +28,8 @@ const NAV: readonly { readonly href: string; readonly label: string; readonly pa
 
 export function App() {
   const route = useRoute()
+  // Share cards render alone (no masthead) at 1200×630 for Browser Run.
+  if (route.page === 'card') return <CardPage id={route.id} />
   return (
     <div className={`shell${route.page === 'terminal' ? ' shell-wide' : ''}`}>
       <header className="masthead">

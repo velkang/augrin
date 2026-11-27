@@ -11,6 +11,8 @@ describe('parseRoute', () => {
     expect(parseRoute('/elsewhere')).toEqual({ page: 'not-found' })
     expect(parseRoute('/calls')).toEqual({ page: 'calls' })
     expect(parseRoute('/terminal/')).toEqual({ page: 'terminal' })
+    expect(parseRoute('/card/stock-SNDK-2117493')).toEqual({ page: 'card', id: 'stock-SNDK-2117493' })
+    expect(parseRoute('/card/../x')).toEqual({ page: 'not-found' })
     expect(parseRoute('/accuracy/')).toEqual({ page: 'accuracy' })
   })
   it('builds ticker links', () => {

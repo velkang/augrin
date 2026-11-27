@@ -1,7 +1,9 @@
 import { Link } from '../components/Link'
 import { usePolling } from '../hooks/use-polling'
 import { TxLink } from '../components/TxLink'
-import { basescanAddress, callHeadline, hitRateText, outcomeLabel } from '../lib/calls'
+import { basescanAddress, callHeadline, callShareText, hitRateText, outcomeLabel } from '../lib/calls'
+import { companyOf } from '../lib/brief'
+import { ShareButton } from '../components/ShareButton'
 import { formatGap } from '../lib/format'
 import { tickerHref } from '../lib/route'
 import type { CallView, TrackRecord } from '../lib/types'
@@ -28,6 +30,7 @@ function CallItem({ call }: { readonly call: CallView }) {
         {call.isAugrin && !call.counted && ' · under 1%, not counted'}
         <TxLink hash={call.commitTx} label="commit" />
         <TxLink hash={call.resolveTx} label="settle" />
+        {call.isAugrin && <ShareButton request={{ kind: 'call', callId: call.callId }} text={callShareText(call, companyOf(call.ticker))} />}
       </div>
     </li>
   )

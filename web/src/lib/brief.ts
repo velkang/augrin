@@ -41,7 +41,8 @@ function ledeOf(past: readonly BoardRow[], live: readonly BoardRow[]): string {
   const lead = past.length === 1
     ? `On Base it trades ${pct(past[0].gap ?? 0)} ${(past[0].gap ?? 0) < 0 ? 'below' : 'above'} Wall Street's last price.`
     : `The biggest gap is ${pct(Math.max(...past.map((r) => Math.abs(r.gap ?? 0))))}.`
-  return others.length ? `${lead} The other ${others.length} sit within ${pct(within)}.` : lead
+  if (others.length === 0) return lead
+  return others.length === 1 ? `${lead} The other one sits within ${pct(within)}.` : `${lead} The other ${others.length} sit within ${pct(within)}.`
 }
 
 export interface Story {
