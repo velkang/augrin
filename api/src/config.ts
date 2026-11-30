@@ -134,3 +134,7 @@ export const SITE_URL = 'https://augrin.velkan.xyz'
 export const CARD_WIDTH = 1200
 export const CARD_HEIGHT = 630
 export const CARD_RENDER_TIMEOUT_MS = 20_000
+/** Keep a card browser alive this long for the next render (free plan: few new browsers a minute). */
+export const CARD_BROWSER_KEEP_ALIVE_MS = 120_000
+/** Waits between render attempts when the browser limit is hit; stays inside a Worker's 30 s waitUntil window. */
+export const CARD_RENDER_RETRY_MS: readonly number[] = Object.freeze([3_000, 8_000])
