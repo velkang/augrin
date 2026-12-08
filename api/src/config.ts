@@ -140,3 +140,5 @@ export const CARD_BROWSER_KEEP_ALIVE_MS = 120_000
 export const CARD_RENDER_RETRY_MS: readonly number[] = Object.freeze([3_000, 8_000])
 /** The keeper settles calls only this long after their resolveAfter: anyone else can settle first (demo + proof). */
 export const KEEPER_RESOLVE_DELAY_SECONDS = 30 * 60
+/** The settle endpoint's answer is cached per call this long (its RPC search costs ~10 eth_calls). */
+export const SETTLE_CACHE_SECONDS = 60

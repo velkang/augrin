@@ -62,9 +62,9 @@ function batchOf(due: readonly CallRow[], nowS: number): readonly CallRow[] {
 async function resolveJob({ db, rpcUrls, nowMs }: KeeperInput, wallet: KeeperWallet): Promise<Hex | null> {
   const nowS = Math.floor(nowMs / 1000)
   // The keeper waits a while after the open, so anyone (not only Augrin) gets a chance to settle first.
-  const due = await readDueCalls(db, nowS - KEEPER_RESOLVE_DELAY_SECONDS)
+  const due = await readDueCalls(db, wallet.address(), nowS - KEEPER_RESOLVE_DELAY_SECONDS, nowS - CALL_VOID_AFTER_SECONDS)
   if (due.length === 0) return null
-  const batch = batchOf(due.filter((c) => c.author === wallet.address().toLowerCase()), nowS)
+  const batch = batchOf(due, nowS)
   if (batch.length === 0) return null
   const rounds = await firstRoundsAtOrAfter(rpcUrls, batch.flatMap((c) => {
     const feed = FEED_OF.get(c.ticker)

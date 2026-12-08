@@ -24,6 +24,8 @@
   "ratelimits": [
     { "name": "TRADE_LIMITER", "namespace_id": "4201", "simple": { "limit": 20, "period": 60 } },
     // New share cards per IP: each may cost a few seconds of Browser Run.
-    { "name": "CARD_LIMITER", "namespace_id": "4202", "simple": { "limit": 10, "period": 60 } }
+    { "name": "CARD_LIMITER", "namespace_id": "4202", "simple": { "limit": 10, "period": 60 } },
+    // Settle-argument lookups per IP: each may run a short RPC search.
+    { "name": "SETTLE_LIMITER", "namespace_id": "4203", "simple": { "limit": 20, "period": 60 } }
   ]
 }

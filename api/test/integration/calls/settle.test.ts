@@ -44,13 +44,23 @@ describe('GET /api/calls/:id/settle', () => {
   })
 
   it('has no round before the open, for a settled call, or when the feed has not updated', async () => {
-    await upsertCalls(env.DB, [call(4), call(5, { outcome: 'hit' })])
+    await upsertCalls(env.DB, [call(6), call(5, { outcome: 'hit' })])
     vi.setSystemTime((OPEN_S - 60) * 1000)
-    expect((await settle('4')).body.data).toMatchObject({ roundId: null })
+    expect((await settle('6')).body.data).toMatchObject({ roundId: null })
     vi.setSystemTime((OPEN_S + 3600) * 1000)
     expect((await settle('5')).body.data).toMatchObject({ outcome: 'hit', roundId: null })
     chain.feeds.set(feedOf('NVDA'), new Map([[100, { answer: 1n, updatedAt: OPEN_S - 600 }]]))
-    expect((await settle('4')).body.data).toMatchObject({ roundId: null })
+    expect((await settle('6')).body.data).toMatchObject({ roundId: null })
+  })
+
+  it('serves a repeat request from the cache, without another RPC search', async () => {
+    await upsertCalls(env.DB, [call(7)])
+    chain.feeds.set(feedOf('NVDA'), new Map(Array.from({ length: 31 }, (_, i) => [100 + i, { answer: 13_500_000_000n, updatedAt: OPEN_S + (i - 20) * 60 }])))
+    vi.setSystemTime((OPEN_S + 7200) * 1000)
+    expect((await settle('7')).body.data).toMatchObject({ roundId: round(120).toString() })
+    const calls = chain.methods.length
+    expect((await settle('7')).body.data).toMatchObject({ roundId: round(120).toString() })
+    expect(chain.methods.length).toBe(calls)
   })
 
   it('refuses bad and unknown ids', async () => {

@@ -372,3 +372,24 @@ a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visibl
 .share-link { font-size: 14px; color: var(--muted); }
 .share-error { font-size: 13px; color: var(--down); }
 .call-links .share-button { min-height: 32px; }
+
+/* User calls */
+.your-call .trade-sides { margin: 12px 0; }
+.call-sheet { position: relative; display: grid; gap: 10px; margin-top: 4px; }
+.call-sheet .trade-head { position: static; display: flex; justify-content: flex-end; }
+.call-sheet-what { margin: 0; color: var(--ink-2); font-size: 15px; }
+.settle-sheet { flex-basis: 100%; max-width: 420px; margin-top: 8px; }
+.calls-title { margin: 28px 0 8px; font-family: var(--serif); font-weight: 400; font-size: 28px; }
+.leaders { list-style: none; margin: 0; padding: 0; }
+.leaders li { display: grid; grid-template-columns: 32px minmax(0, 1fr) 90px 60px 90px; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--rule-soft); }
+.leaders .rank { color: var(--muted); }
+.leaders .who { text-decoration: none; font-weight: 600; }
+.leaders .strong { font-weight: 700; }
+.leaders li.is-augrin .who { font-family: var(--serif); font-size: 20px; font-weight: 400; }
+@media (max-width: 520px) {
+  .leaders li { grid-template-columns: 24px minmax(0, 1fr) 70px 48px; }
+  .leaders li > span:last-child { display: none; }
+}
+
+.leaders-head { display: grid; grid-template-columns: 32px minmax(0, 1fr) 90px 60px 90px; gap: 12px; padding-bottom: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+@media (max-width: 520px) { .leaders-head { grid-template-columns: 24px minmax(0, 1fr) 70px 48px; } .leaders-head > span:last-child { display: none; } }

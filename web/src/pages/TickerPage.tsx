@@ -5,6 +5,7 @@ import { ExplanationCard } from '../components/ExplanationCard'
 import { CallCard, PreOpenCard } from '../components/CallCard'
 import { TradeCard } from '../components/TradeCard'
 import { ShareButton } from '../components/ShareButton'
+import { YourCall } from '../components/calls/YourCall'
 import { CallRule, Standing } from '../components/ticker/Standing'
 import { useNow } from '../hooks/use-now'
 import { usePolling } from '../hooks/use-polling'
@@ -115,6 +116,7 @@ export function TickerPage({ ticker }: { readonly ticker: string }) {
             <div>
               <TradeCard ticker={data.ticker} symbol={data.symbol} />
               {hasCall ? <CallCard call={data.call ?? null} nowMs={nowMs} /> : row && !data.market.open && <CallRule row={row} nextCallMs={data.nextCallMs} nowMs={nowMs} />}
+              <YourCall ticker={data.ticker} market={data.market} onchain={data.onchain} nowMs={nowMs} />
               <PreOpenCard read={data.preOpen ?? null} />
             </div>
           </div>

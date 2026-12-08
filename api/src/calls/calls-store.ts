@@ -56,9 +56,22 @@ export function upsertCalls(db: D1Database, rows: readonly CallRow[]): Promise<u
 }
 
 /** Pending calls whose resolveAfter has passed (index on outcome, resolve_after). */
-export async function readDueCalls(db: D1Database, nowS: number): Promise<readonly CallRow[]> {
-  const { results } = await db.prepare("SELECT * FROM calls WHERE outcome = 'pending' AND resolve_after <= ? ORDER BY call_id").bind(nowS).all<Row>()
+/**
+ * One author's pending calls that are due (resolve_after <= dueBy) and not yet past the void window. Filtering in SQL
+ * keeps the keeper's tick small however many calls other wallets leave unsettled.
+ */
+export async function readDueCalls(db: D1Database, author: string, dueBy: number, notBefore: number): Promise<readonly CallRow[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM calls WHERE author = ? AND outcome = 'pending' AND resolve_after <= ? AND resolve_after > ? ORDER BY call_id")
+    .bind(author.toLowerCase(), dueBy, notBefore)
+    .all<Row>()
   return results.map(fromRow)
+}
+
+/** One call by id, or null. */
+export async function readCall(db: D1Database, callId: number): Promise<CallRow | null> {
+  const row = await db.prepare('SELECT * FROM calls WHERE call_id = ?').bind(callId).first<Row>()
+  return row ? fromRow(row) : null
 }
 
 /** Every call, newest first. Calls are few (about ten a week), so the whole table is read. */

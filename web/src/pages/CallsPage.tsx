@@ -7,12 +7,16 @@ import { ShareButton } from '../components/ShareButton'
 import { formatGap } from '../lib/format'
 import { tickerHref } from '../lib/route'
 import type { CallView, TrackRecord } from '../lib/types'
+import { canSettle, leaderboard } from '../lib/user-calls'
+import { SettleButton } from '../components/calls/SettleButton'
+import { useNow } from '../hooks/use-now'
+import { useMemo } from 'react'
 
 const REFRESH_MS = 60_000
 const date = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const shortAddress = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`
 
-function CallItem({ call }: { readonly call: CallView }) {
+function CallItem({ call, nowMs }: { readonly call: CallView; readonly nowMs: number }) {
   const { text, tone } = outcomeLabel(call.outcome)
   return (
     <li className="call-row">
@@ -31,13 +35,46 @@ function CallItem({ call }: { readonly call: CallView }) {
         <TxLink hash={call.commitTx} label="commit" />
         <TxLink hash={call.resolveTx} label="settle" />
         {call.isAugrin && <ShareButton request={{ kind: 'call', callId: call.callId }} text={callShareText(call, companyOf(call.ticker))} />}
+        {canSettle(call, nowMs) && <SettleButton callId={call.callId} />}
       </div>
     </li>
   )
 }
 
+function Leaders({ calls }: { readonly calls: readonly CallView[] }) {
+  const rows = useMemo(() => leaderboard(calls), [calls])
+  if (rows.length === 0) return null
+  return (
+    <section className="section" aria-labelledby="leaders-title">
+      <div className="section-head">
+        <h2 id="leaders-title">Leaderboard</h2>
+        <span className="muted">Ranked by hit rate after 3 settled calls · hedged calls don't count</span>
+      </div>
+      <div className="leaders-head" aria-hidden="true">
+        <span>#</span>
+        <span>Wallet</span>
+        <span>Right</span>
+        <span>Rate</span>
+        <span>Open</span>
+      </div>
+      <ol className="leaders">
+        {rows.map((r, i) => (
+          <li key={r.author} className={r.isAugrin ? 'is-augrin' : undefined}>
+            <span className="num rank">{i + 1}</span>
+            <a href={basescanAddress(r.author)} target="_blank" rel="noreferrer" className="who">{r.label}</a>
+            <span className="num"><span className="visually-hidden">Right: </span>{r.hits} of {r.settled}</span>
+            <span className="num strong"><span className="visually-hidden">Hit rate: </span>{r.hitRate === null ? '—' : `${Math.round(r.hitRate * 100)}%`}</span>
+            <span className="num muted">{r.pending ? `${r.pending} pending` : ''}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 export function CallsPage() {
   const { data, error } = usePolling<TrackRecord>('/api/calls', REFRESH_MS)
+  const nowMs = useNow(60_000)
   return (
     <>
       <section className="page-hero">
@@ -50,7 +87,7 @@ export function CallsPage() {
           ) : (
             'CallLog'
           )}
-          . Chainlink's first price after the open settles it. Nothing can be edited or deleted.
+          . Chainlink's first price after the open settles it. Nothing can be edited or deleted. Anyone can make their own call from a stock's page.
         </p>
       </section>
       {error && !data && <p className="error" role="alert">{error}</p>}
@@ -66,12 +103,14 @@ export function CallsPage() {
               <dd className="num">{data.augrin.pending}</dd>
             </div>
           </dl>
+          <Leaders calls={data.calls} />
+          <h2 className="calls-title">Every call</h2>
           {data.calls.length === 0 ? (
             <p className="panel">No calls yet. The first ones go in on Sunday at 7:30 PM ET.</p>
           ) : (
             <ul className="calls-list">
               {data.calls.map((c) => (
-                <CallItem key={c.callId} call={c} />
+                <CallItem key={c.callId} call={c} nowMs={nowMs} />
               ))}
             </ul>
           )}
