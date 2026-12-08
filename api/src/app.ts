@@ -10,6 +10,7 @@ import { readLatestGaps } from './latest-gaps'
 import { cachedTrackRecord } from './calls/track-record'
 import { tradeQuoteRoute } from './trade/trade-route'
 import { createCardRoute, getCardRoute } from './cards/card-route'
+import { settleArgsRoute } from './calls/settle-route'
 
 export const api = new Hono<{ Bindings: Env }>().basePath('/api')
 
@@ -57,6 +58,9 @@ api.get('/tickers/:ticker/explanation', async (c) => {
 })
 
 /** Every call in CallLog (indexed), with Augrin's hit rate under its published rule. */
+/** What anyone needs to settle a call themselves (CallLog.resolve arguments). */
+api.get('/calls/:id/settle', settleArgsRoute)
+
 api.get('/calls', async (c) => c.json({ success: true, data: await cachedTrackRecord(c.env.DB, Date.now()) }))
 
 /** A 0x swap quote with Augrin's fee, Builder Code, price-impact limit, token-policy checks and US block. */

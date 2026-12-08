@@ -175,6 +175,15 @@ describe('runKeeper: resolve job', () => {
     expect(await readEntry(env.DB, 'resolve', String(OPEN_S))).toMatchObject({ txHash: report.resolveTx, nonce: 7 })
   })
 
+  it('waits 30 minutes after the open, so anyone else can settle first', async () => {
+    await upsertCalls(env.DB, [due(1, 'NVDA')])
+    chain.feeds.set(feedOf('NVDA'), feedRounds(101, 130))
+    await tick(OPEN_S * 1000 + 20 * 60_000)
+    expect(wallet.resolves).toEqual([])
+    await tick(OPEN_S * 1000 + 31 * 60_000)
+    expect(wallet.resolves.map((r) => r.items)).toEqual([[[1n, round(101)]]])
+  })
+
   it('after a mined resolve, sends the next batch for the same open at a fresh nonce', async () => {
     await upsertCalls(env.DB, [due(1, 'NVDA')])
     chain.feeds.set(feedOf('NVDA'), feedRounds(120, 130))

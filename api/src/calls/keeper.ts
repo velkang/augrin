@@ -1,6 +1,6 @@
 import { TICKERS } from '@augrin/chain'
 import type { Hex } from 'viem'
-import { CALL_VOID_AFTER_SECONDS, KEEPER_RESOLVE_BATCH } from '../config'
+import { CALL_VOID_AFTER_SECONDS, KEEPER_RESOLVE_BATCH, KEEPER_RESOLVE_DELAY_SECONDS } from '../config'
 import { errorMessage } from '../rpc-first'
 import { indexCalls } from './call-index'
 import { inCommitWindow, planCalls } from './call-rule'
@@ -61,7 +61,8 @@ function batchOf(due: readonly CallRow[], nowS: number): readonly CallRow[] {
  */
 async function resolveJob({ db, rpcUrls, nowMs }: KeeperInput, wallet: KeeperWallet): Promise<Hex | null> {
   const nowS = Math.floor(nowMs / 1000)
-  const due = await readDueCalls(db, nowS)
+  // The keeper waits a while after the open, so anyone (not only Augrin) gets a chance to settle first.
+  const due = await readDueCalls(db, nowS - KEEPER_RESOLVE_DELAY_SECONDS)
   if (due.length === 0) return null
   const batch = batchOf(due.filter((c) => c.author === wallet.address().toLowerCase()), nowS)
   if (batch.length === 0) return null

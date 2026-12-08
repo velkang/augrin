@@ -138,3 +138,5 @@ export const CARD_RENDER_TIMEOUT_MS = 20_000
 export const CARD_BROWSER_KEEP_ALIVE_MS = 120_000
 /** Waits between render attempts when the browser limit is hit; stays inside a Worker's 30 s waitUntil window. */
 export const CARD_RENDER_RETRY_MS: readonly number[] = Object.freeze([3_000, 8_000])
+/** The keeper settles calls only this long after their resolveAfter: anyone else can settle first (demo + proof). */
+export const KEEPER_RESOLVE_DELAY_SECONDS = 30 * 60
