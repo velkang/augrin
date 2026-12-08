@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { marketStatus, formatEt, nextCallMs } from '../../src/calendar'
+import { marketStatus, formatEt, nextCallMs, nextSettleMs } from '../../src/calendar'
 
 const utc = (y: number, mo: number, d: number, h: number, mi = 0) => Date.UTC(y, mo - 1, d, h, mi)
 
@@ -78,6 +78,18 @@ describe('nextCallMs', () => {
     expect(nextCallMs(utc(2026, 11, 26, 14))).toBe(utc(2026, 11, 30, 0, 30))
     expect(nextCallMs(utc(2026, 11, 30, 0, 40))).toBe(utc(2026, 11, 30, 0, 30))
     expect(nextCallMs(utc(2026, 11, 30, 0, 55))).toBe(utc(2026, 12, 7, 0, 30))
+  })
+})
+
+describe('nextSettleMs', () => {
+  it('is the first open after the next call: Monday 9:30 ET on a normal week', () => {
+    // Tue Dec 8 2026 -> call Sun Dec 13 19:30 EST -> settles Mon Dec 14 9:30 EST = 14:30 UTC
+    expect(nextSettleMs(utc(2026, 12, 8, 18))).toBe(utc(2026, 12, 14, 14, 30))
+  })
+
+  it('moves to Tuesday when the Monday is a holiday', () => {
+    // Call Sun Jan 17 2027 19:30 EST; Mon Jan 18 is MLK Day -> Tue Jan 19 9:30 EST = 14:30 UTC
+    expect(nextSettleMs(utc(2027, 1, 14, 18))).toBe(utc(2027, 1, 19, 14, 30))
   })
 })
 

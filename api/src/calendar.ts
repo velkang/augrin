@@ -113,3 +113,9 @@ export function nextCallMs(nowMs: number): number {
   }
   throw new Error('market calendar: no Sunday within a week')
 }
+
+/** When the next calls settle: the first open after the next commit window (a Tuesday after a Monday holiday). */
+export function nextSettleMs(nowMs: number): number {
+  const status = marketStatus(nextCallMs(nowMs))
+  return status.open ? status.sessionOpenMs : status.nextOpenMs
+}

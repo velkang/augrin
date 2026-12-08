@@ -41,6 +41,8 @@ export interface Board {
   readonly volumeCoverage: number
   /** When Augrin's next calls go in (Sunday 19:30 ET). */
   readonly nextCallMs: number
+  /** When those calls settle: the first open after them (absent from older cached answers). */
+  readonly nextSettleMs?: number
   readonly minuteTs: number | null
   readonly snapshotAgeMinutes: number | null
   readonly rows: readonly BoardRow[]

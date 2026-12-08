@@ -23,7 +23,12 @@ async function sharePage(id: string, origin: string, env: Env): Promise<Response
   const body = (await res.json().catch(() => null)) as { success?: boolean; data?: CardData } | null
   if (!res.ok || !body?.data) return Response.redirect(`${origin}/`, 302)
   return new Response(shareHtml(body.data, origin), {
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'public, max-age=3600',
+      'content-security-policy': "frame-ancestors 'none'",
+      'x-content-type-options': 'nosniff',
+    },
   })
 }
 

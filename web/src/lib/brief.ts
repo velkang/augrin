@@ -79,10 +79,13 @@ export interface Step {
 
 const SHORT_DAY_MS = 6 * 3_600_000 + 30 * 60_000 // a full session is 6.5 h
 
-/** What happens next, in order: the next open (if before the call), the call, and the open that settles it. */
-export function nextSteps(market: Market, nextCallMs: number, nowMs: number): readonly Step[] {
+/**
+ * What happens next, in order: the next open (if before the call), the call, and the open that settles it. The
+ * settle time comes from the API's calendar (holidays included); without it, the usual Monday open.
+ */
+export function nextSteps(market: Market, nextCallMs: number, nowMs: number, settleMs?: number): readonly Step[] {
   const call: Step = { when: etLabel(nextCallMs), what: "Every stock 1% or more from Wall Street's last price gets a call, onchain." }
-  const settle: Step = { when: 'Mon 9:30 AM', what: 'The open settles the calls. Anyone can check them.' }
+  const settle: Step = { when: settleMs ? etLabel(settleMs) : 'Mon 9:30 AM', what: 'The open settles the calls. Anyone can check them.' }
   if (market.open || market.nextOpenMs > nextCallMs || nowMs > nextCallMs) return [call, settle]
   const short = market.nextCloseMs - market.nextOpenMs < SHORT_DAY_MS
   const open: Step = {

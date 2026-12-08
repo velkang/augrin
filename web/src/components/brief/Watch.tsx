@@ -17,11 +17,12 @@ interface WatchProps {
   readonly row: BoardRow
   readonly market: Market
   readonly nextCallMs: number
+  readonly nextSettleMs?: number
   readonly nowMs: number
 }
 
 /** The featured stock (biggest gap) beside the timeline of what happens next, ending in the one strong action. */
-export function Watch({ row, market, nextCallMs, nowMs }: WatchProps) {
+export function Watch({ row, market, nextCallMs, nextSettleMs, nowMs }: WatchProps) {
   const { pool, wallY } = featurePaths(row.spark, row.feedPrice, W, H)
   const name = companyOf(row.ticker)
   return (
@@ -44,7 +45,7 @@ export function Watch({ row, market, nextCallMs, nowMs }: WatchProps) {
       <div>
         <p className="kicker">What happens next</p>
         <ol className="steps">
-          {nextSteps(market, nextCallMs, nowMs).map((step) => (
+          {nextSteps(market, nextCallMs, nowMs, nextSettleMs).map((step) => (
             <li key={step.when}>
               <strong>{step.when}</strong>
               <span>{step.what}</span>

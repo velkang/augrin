@@ -4,7 +4,7 @@ import { readSparklines } from './history'
 import { readLatestGaps, type LatestGaps, type TickerGap } from './latest-gaps'
 import { poolOfTicker, TICKER_BY_NAME } from './tickers'
 import { readVolumes24h, type Volumes24h } from './volume'
-import { nextCallMs } from './calendar'
+import { nextCallMs, nextSettleMs } from './calendar'
 
 export interface BoardRow extends TickerGap {
   readonly symbol: string
@@ -19,6 +19,8 @@ export interface Board extends Omit<LatestGaps, 'gaps'> {
   readonly volumeCoverage: number
   /** When Augrin's next calls go in (Sunday 19:30 ET). */
   readonly nextCallMs: number
+  /** When those calls settle: the first open after them. */
+  readonly nextSettleMs: number
   readonly rows: readonly BoardRow[]
 }
 
@@ -67,6 +69,7 @@ export async function buildBoard(db: D1Database, nowMs: number): Promise<Board> 
   return {
     market: latest.market,
     nextCallMs: nextCallMs(nowMs),
+    nextSettleMs: nextSettleMs(nowMs),
     minuteTs: latest.minuteTs,
     snapshotAgeMinutes: latest.snapshotAgeMinutes,
     volumeCoverage: coverage,

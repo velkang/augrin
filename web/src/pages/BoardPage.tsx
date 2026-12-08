@@ -54,7 +54,7 @@ export function BoardPage() {
         <>
           <Hero board={data} nowMs={nowMs} />
           <GapChart rows={data.rows} />
-          {watch && !data.market.open && <Watch row={watch} market={data.market} nextCallMs={data.nextCallMs} nowMs={nowMs} />}
+          {watch && !data.market.open && <Watch row={watch} market={data.market} nextCallMs={data.nextCallMs} nextSettleMs={data.nextSettleMs} nowMs={nowMs} />}
           <p className="footnote">
             <span>Gap = Base price ÷ Wall Street's last price − 1. At 1% or more it called the open 46 of 55 times in testing.</span>
             <span>Not advice. Not for US persons.</span>

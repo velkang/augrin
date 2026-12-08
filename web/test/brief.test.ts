@@ -85,6 +85,12 @@ describe('nextSteps', () => {
     const weekend: Market = { ...holiday, phase: 'weekend', nextOpenMs: Date.UTC(2026, 10, 30, 14, 30), nextCloseMs: Date.UTC(2026, 10, 30, 21) }
     expect(nextSteps(weekend, Date.UTC(2026, 10, 30, 0, 30), Date.UTC(2026, 10, 28, 12)).map((s) => s.when)).toEqual(['Sun 7:30 PM', 'Mon 9:30 AM'])
   })
+
+  it('settles at the real next session when the API gives it (a Tuesday after a Monday holiday)', () => {
+    const weekend: Market = { ...holiday, phase: 'weekend', nextOpenMs: Date.UTC(2027, 0, 19, 14, 30), nextCloseMs: Date.UTC(2027, 0, 19, 21) }
+    const steps = nextSteps(weekend, Date.UTC(2027, 0, 18, 0, 30), Date.UTC(2027, 0, 16, 12), Date.UTC(2027, 0, 19, 14, 30))
+    expect(steps.map((s) => s.when)).toEqual(['Sun 7:30 PM', 'Tue 9:30 AM'])
+  })
 })
 
 describe('gapBar', () => {
