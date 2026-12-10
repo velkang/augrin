@@ -31,7 +31,7 @@ export function App() {
   // Share cards render alone (no masthead) at 1200×630 for Browser Run.
   if (route.page === 'card') return <CardPage id={route.id} />
   return (
-    <div className={`shell${route.page === 'terminal' ? ' shell-wide' : ''}`}>
+    <div className="shell">
       <header className="masthead">
         <Link href="/" className="wordmark">
           Augrin
