@@ -165,3 +165,7 @@ on Nov 23, and the first calls went onchain on Nov 29.
 
 - Not available to US persons for trading: the app checks the visitor's country and asks for a one-time declaration.
 - Calls are a public record of a rule, not financial advice. Tokenized stocks don't give shareholder rights.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
